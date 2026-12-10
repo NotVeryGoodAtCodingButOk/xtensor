@@ -8,8 +8,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { hasSupabaseConfig } from "@/lib/env";
 import { listClients } from "@/services/catalog";
 import { buildClientUrl } from "@/services/clients";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 export default async function ClientsPage() {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>

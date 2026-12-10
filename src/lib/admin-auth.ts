@@ -1,4 +1,6 @@
 import "server-only";
+import { redirect } from "next/navigation";
+import { hasSupabaseConfig } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -63,4 +65,16 @@ export async function getAdminOrAuthError(): Promise<AdminUser | null> {
     }
     throw error;
   }
+}
+
+/**
+ * Page guard: call first in every admin page. Admin pages read through the
+ * service-role client (no RLS), so a logged-in account without an admin profile
+ * must not render them. Middleware also checks, but pages can't rely on it alone
+ * (layouts are skipped on client navigation, so this lives in each page).
+ */
+export async function requireAdminPage(): Promise<void> {
+  if (!hasSupabaseConfig()) return; // the page shows its ConfigWarning
+  const admin = await getAdminOrAuthError();
+  if (!admin) redirect("/admin/login?error=sin-acceso");
 }

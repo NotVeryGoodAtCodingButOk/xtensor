@@ -28,13 +28,22 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (request.nextUrl.pathname.startsWith("/admin") && request.nextUrl.pathname !== "/admin/login" && !user) {
+  // A session alone is not enough: only accounts with a `profiles` row are admins
+  // (RLS lets a user read their own row). Pages also call requireAdminPage().
+  let isAdmin = false;
+  if (user) {
+    const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+    isAdmin = data?.role === "admin";
+  }
+
+  if (request.nextUrl.pathname.startsWith("/admin") && request.nextUrl.pathname !== "/admin/login" && !isAdmin) {
     const url = request.nextUrl.clone();
     url.pathname = "/admin/login";
+    url.search = user ? "?error=sin-acceso" : "";
     return NextResponse.redirect(url);
   }
 
-  if (request.nextUrl.pathname === "/admin/login" && user) {
+  if (request.nextUrl.pathname === "/admin/login" && isAdmin) {
     const url = request.nextUrl.clone();
     url.pathname = "/admin";
     return NextResponse.redirect(url);

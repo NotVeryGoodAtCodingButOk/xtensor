@@ -22,8 +22,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { hasSupabaseConfig } from "@/lib/env";
 import { getMachineLaborDetail } from "@/services/machine-labor";
 import { getFirstSessionStartedAt } from "@/services/work-sessions";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 export default async function MachineLaborDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>

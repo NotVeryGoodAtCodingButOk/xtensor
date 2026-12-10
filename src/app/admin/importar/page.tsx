@@ -9,8 +9,10 @@ import { hasSupabaseConfig } from "@/lib/env";
 import { listCatalog, listColors, listHolidays } from "@/services/catalog";
 import { listCalculatedMachines } from "@/services/machines";
 import { getSettings, mapSettings } from "@/services/settings";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 export default async function ImportQuotePage() {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>

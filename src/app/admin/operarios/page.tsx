@@ -7,8 +7,10 @@ import { ConfigWarning } from "@/components/config-warning";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { hasSupabaseConfig } from "@/lib/env";
 import { listWorkers } from "@/services/catalog";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 export default async function WorkersPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  await requireAdminPage();
   const { error } = await searchParams;
   if (!hasSupabaseConfig()) {
     return (

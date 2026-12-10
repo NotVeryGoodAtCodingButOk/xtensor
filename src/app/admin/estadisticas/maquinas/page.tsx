@@ -19,12 +19,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { hasSupabaseConfig } from "@/lib/env";
 import { listCatalog } from "@/services/catalog";
 import { getMachineLaborReport, resolveMachineLaborFilters } from "@/services/machine-labor";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 export default async function MachineLaborPage({
   searchParams,
 }: {
   searchParams: Promise<{ estado?: string; linea?: string; equipo?: string }>;
 }) {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>

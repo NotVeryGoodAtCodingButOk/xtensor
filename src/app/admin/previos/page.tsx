@@ -13,12 +13,14 @@ import { ActionTooltip } from "@/components/ui/tooltip";
 import { hasSupabaseConfig } from "@/lib/env";
 import { listColors } from "@/services/catalog";
 import { listMachinePrevioRows, listPrevioCatalog } from "@/services/previos";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 export default async function PreviosPage({
   searchParams,
 }: {
   searchParams?: Promise<{ seed?: string; machines?: string; previos?: string; imported?: string }>;
 }) {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>

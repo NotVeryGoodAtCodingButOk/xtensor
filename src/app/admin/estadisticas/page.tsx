@@ -19,6 +19,7 @@ import {
   resolveStatisticsRange,
   type StatisticsRangePreset,
 } from "@/services/statistics";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 const rangeOptions: Array<{ preset: StatisticsRangePreset; label: string }> = [
   { preset: "this-month", label: "Este mes" },
@@ -40,6 +41,7 @@ export default async function StatisticsPage({
 }: {
   searchParams: Promise<{ rango?: string }>;
 }) {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>

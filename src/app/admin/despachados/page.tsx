@@ -9,8 +9,10 @@ import { listHolidays } from "@/services/catalog";
 import { attachMachineLabor } from "@/services/machine-labor";
 import { listCalculatedMachines } from "@/services/machines";
 import { getSettings, mapSettings } from "@/services/settings";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 export default async function ShippedPage() {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>

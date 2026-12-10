@@ -21,6 +21,7 @@ import { hasSupabaseConfig } from "@/lib/env";
 import { listCatalog } from "@/services/catalog";
 import { getMachineTimeReport, resolveMachineLaborFilters } from "@/services/machine-labor";
 import type { MachineTimeRow } from "@/types/labor-report";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 export const metadata: Metadata = { title: "Tiempos máquinas · Estadísticas XTENSOR" };
 
@@ -68,6 +69,7 @@ export default async function MachineTimePage({
 }: {
   searchParams: Promise<{ estado?: string; linea?: string; equipo?: string }>;
 }) {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>

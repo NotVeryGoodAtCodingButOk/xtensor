@@ -11,12 +11,14 @@ import { estimateTotalHours, resolveLaborFactor } from "@/services/calculations"
 import { listCatalog, listClients, listColors } from "@/services/catalog";
 import { getMachine } from "@/services/machines";
 import { getSettings, mapSettings } from "@/services/settings";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 export default async function EditMachinePage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>

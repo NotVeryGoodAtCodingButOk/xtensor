@@ -10,8 +10,10 @@ import { listCatalog, listHolidays } from "@/services/catalog";
 import { listCalculatedMachines } from "@/services/machines";
 import { getSettings, mapSettings } from "@/services/settings";
 import type { CalculatedMachineView } from "@/types/domain";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 export default async function CalculadoraPage() {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>

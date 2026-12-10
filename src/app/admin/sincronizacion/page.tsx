@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { hasSupabaseConfig } from "@/lib/env";
 import { listFloorDevices, listFloorReviewItems } from "@/services/floor-review";
 import { markFloorCommandReviewedAction } from "./actions";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 export const metadata: Metadata = { title: "Sincronización de planta XTENSOR" };
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ const dateTime = new Intl.DateTimeFormat("es-CO", {
  * pudo guardar. También muestra cuándo se comunicó cada iPad por última vez.
  */
 export default async function FloorSyncPage() {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>

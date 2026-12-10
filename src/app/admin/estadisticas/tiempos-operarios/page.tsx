@@ -14,6 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { hasSupabaseConfig } from "@/lib/env";
 import { resolveLaborRange, type LaborRangePreset } from "@/services/labor-dashboard";
 import { getWorkerTimeReport, type WorkerTimeRow } from "@/services/worker-time";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 export const metadata: Metadata = { title: "Tiempos operarios · Estadísticas XTENSOR" };
 
@@ -62,6 +63,7 @@ function toBarRow(row: WorkerTimeRow, preset: LaborRangePreset): TimeBarRow {
 }
 
 export default async function WorkerTimePage({ searchParams }: { searchParams: Promise<{ rango?: string }> }) {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>

@@ -10,8 +10,10 @@ import { Input } from "@/components/ui/input";
 import { hasSupabaseConfig } from "@/lib/env";
 import { MACHINE_LINE_OPTIONS } from "@/lib/machine-lines";
 import { listCatalog, listColors } from "@/services/catalog";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 export default async function NewMachinePage() {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>

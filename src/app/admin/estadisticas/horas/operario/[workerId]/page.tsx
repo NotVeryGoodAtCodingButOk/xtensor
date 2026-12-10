@@ -22,6 +22,7 @@ import {
 } from "@/services/labor-dashboard";
 import type { LaborSessionDetail } from "@/services/labor-time";
 import type { LaborGranularity } from "@/types/labor-report";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 const rangeOptions: Array<{ preset: LaborRangePreset; label: string }> = [
   { preset: "hoy", label: "Hoy" },
@@ -40,6 +41,7 @@ export default async function WorkerLaborPage({
   params: Promise<{ workerId: string }>;
   searchParams: Promise<{ rango?: string; vista?: string }>;
 }) {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>

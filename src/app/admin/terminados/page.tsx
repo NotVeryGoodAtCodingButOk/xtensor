@@ -4,10 +4,12 @@ import { ConfigWarning } from "@/components/config-warning";
 import { TerminadosTable } from "@/components/admin/terminados-table";
 import { hasSupabaseConfig } from "@/lib/env";
 import { listMachines } from "@/services/machines";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 export const metadata: Metadata = { title: "Terminados XTENSOR" };
 
 export default async function TerminadosPage() {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>

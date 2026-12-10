@@ -10,10 +10,12 @@ import { hasSupabaseConfig } from "@/lib/env";
 import { calculateProgressPct } from "@/services/calculations";
 import { listMachines } from "@/services/machines";
 import { listMachinePrevioRows } from "@/services/previos";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function PropiasEnEsperaPage() {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>

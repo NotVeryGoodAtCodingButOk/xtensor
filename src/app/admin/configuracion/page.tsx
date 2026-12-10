@@ -16,6 +16,7 @@ import { hasSupabaseConfig } from "@/lib/env";
 import { listActivityTypes, listActivityTypeUsage } from "@/services/activity-types";
 import { listColors, listHolidays } from "@/services/catalog";
 import { getSettings } from "@/services/settings";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 const PASSWORD_MESSAGES: Record<string, { text: string; tone: "ok" | "error" }> = {
   ok: { text: "Contraseña actualizada.", tone: "ok" },
@@ -28,6 +29,7 @@ export default async function SettingsPage({
 }: {
   searchParams: Promise<{ password?: string; settings?: string }>;
 }) {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>

@@ -52,6 +52,9 @@ async function LoginError({ searchParams }: { searchParams: Promise<{ error?: st
   if (!params.error) {
     return null;
   }
+  if (params.error === "sin-acceso") {
+    return <p className="mb-4 border border-[var(--line-pro-red)] bg-red-50 p-3 text-sm text-[var(--line-pro-red)]">Esta cuenta no tiene acceso al panel.</p>;
+  }
 
   return <p className="mb-4 border border-[var(--line-pro-red)] bg-red-50 p-3 text-sm text-[var(--line-pro-red)]">Credenciales incorrectas.</p>;
 }

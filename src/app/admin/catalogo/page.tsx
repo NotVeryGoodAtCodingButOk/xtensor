@@ -7,8 +7,10 @@ import { ConfigWarning } from "@/components/config-warning";
 import { hasSupabaseConfig } from "@/lib/env";
 import { listCatalogWithMachineTargets, listPrevioCatalog } from "@/services/previos";
 import { getSettings, mapSettings } from "@/services/settings";
+import { requireAdminPage } from "@/lib/admin-auth";
 
 export default async function CatalogPage() {
+  await requireAdminPage();
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>
