@@ -65,7 +65,7 @@ export function ExcelImportGuide({ templateHref }: { templateHref: string }) {
                     <th className="px-3 py-2">UNID.</th>
                     <th className="px-3 py-2">P.UNIT.</th>
                     <th className="px-3 py-2">Importe</th>
-                    <th className="px-3 py-2">Coti/Serial</th>
+                    <th className="px-3 py-2">Serial</th>
                   </tr>
                 </thead>
                 <tbody>

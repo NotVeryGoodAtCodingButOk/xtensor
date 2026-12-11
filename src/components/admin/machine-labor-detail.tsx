@@ -45,7 +45,7 @@ export function MachineLaborHeader({ detail }: { detail: MachineLaborDetail }) {
     <div className="grid gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="xt-eyebrow">Cotización #{machine.serialNumber}</p>
+          <p className="xt-eyebrow">Serial #{machine.serialNumber}</p>
           <h1 className="text-3xl font-bold">{machine.equipmentName}</h1>
           <p className="text-sm text-[var(--xt-steel)]">
             {machine.clientName}

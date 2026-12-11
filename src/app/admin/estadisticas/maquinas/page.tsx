@@ -50,7 +50,7 @@ export default async function MachineLaborPage({
         <p className="xt-eyebrow">Administración</p>
         <h1 className="text-3xl font-bold">Horas por máquina</h1>
         <p className="text-sm text-[var(--xt-steel)]">
-          Horas de toda la vida de cada cotización (máximas, llevadas y finales) y % de mano de obra esperado vs. real,
+          Horas de toda la vida de cada serial (máximas, llevadas y finales) y % de mano de obra esperado vs. real,
           costeado con el costo hora de cada operario.
         </p>
       </div>
@@ -72,7 +72,7 @@ export default async function MachineLaborPage({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Factory className="h-5 w-5" />
-              Por cotización
+              Por serial
             </CardTitle>
             <CardDescription>
               H. máx = venta × % MO del equipo ÷ costo hora promedio. H. llevadas = cronómetros en etapas (incluye

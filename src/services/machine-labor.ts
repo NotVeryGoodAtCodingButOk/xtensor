@@ -171,7 +171,7 @@ export async function getMachineLaborReport(filters: MachineLaborFilters): Promi
 /** Menos de un minuto de cronómetro = toques de prueba, no trabajo: no se grafica. */
 const MIN_VISIBLE_HOURS = 1 / 60;
 
-/** Estadísticas → Tiempo: horas por etapa de cada cotización (mismos filtros que Máquinas). */
+/** Estadísticas → Tiempo: horas por etapa de cada serial (mismos filtros que Máquinas). */
 export async function getMachineTimeReport(filters: MachineLaborFilters): Promise<MachineTimeReport> {
   const { sources, totals, context, trackingSince } = await loadReportMachines(filters);
   const rows = sources
@@ -439,7 +439,7 @@ export function summarizeMachineLaborRows(rows: MachineLaborRow[]): MachineLabor
   };
 }
 
-/** Horas por etapa de una cotización, en orden de proceso (Material → Empacar). */
+/** Horas por etapa de un serial, en orden de proceso (Material → Empacar). */
 export function buildMachineTimeRow(row: MachineLaborRow, totals: MachineLaborTotals | undefined): MachineTimeRow {
   const byStage: MachineTimeStage[] = [...DEFAULT_STAGES]
     .sort((a, b) => a.displayOrder - b.displayOrder)
