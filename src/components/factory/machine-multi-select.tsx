@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { Check } from "lucide-react";
+import { SerialSearch } from "@/components/factory/serial-search";
 import { StageStrip } from "@/components/factory/stage-strip";
+import { filterBySerial } from "@/lib/floor/serial-search";
 import type { StageView } from "@/types/domain";
 
 /**
@@ -32,6 +34,9 @@ export function MachineMultiSelect({
   onContinue: (machineIds: string[]) => void;
 }) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  // Buscar no borra lo ya marcado: las marcadas que no coinciden siguen contando abajo.
+  const [query, setQuery] = useState("");
+  const visible = filterBySerial(machines, query, (machine) => machine.serialNumber);
 
   function toggle(id: string) {
     setSelectedIds((current) =>
@@ -41,8 +46,9 @@ export function MachineMultiSelect({
 
   return (
     <>
+      <SerialSearch value={query} onChange={setQuery} resultCount={visible.length} />
       <div className="xt-machine-grid">
-        {machines.map((machine) => {
+        {visible.map((machine) => {
           const isSelected = selectedIds.includes(machine.id);
           return (
             <button

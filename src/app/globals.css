@@ -763,6 +763,74 @@ select {
   background: var(--xt-yellow);
 }
 
+/* Buscar serial: arriba de la lista de máquinas (Una y Varias) y en «Agregar máquina». */
+.xt-serial-search {
+  margin: 0.75rem 1.25rem 0;
+  max-width: 26rem;
+}
+
+.xt-serial-search-field {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px solid var(--xt-black);
+  background: var(--xt-white);
+  padding-left: 0.875rem;
+}
+
+.xt-serial-search-field:focus-within {
+  box-shadow: inset 0 0 0 2px var(--xt-yellow);
+}
+
+.xt-serial-search-input {
+  min-width: 0;
+  flex: 1;
+  min-height: 3.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--xt-black);
+  font-family: var(--font-barlow-condensed), "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.xt-serial-search-input::placeholder {
+  color: var(--xt-aluminum);
+  font-weight: 600;
+}
+
+.xt-serial-search-clear {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  flex-shrink: 0;
+  border: 0;
+  border-left: 1px solid var(--xt-cement);
+  background: transparent;
+  color: var(--xt-black);
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.xt-serial-search-empty {
+  margin: 0.5rem 0 0;
+  color: var(--xt-steel);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.xt-activity-panel .xt-serial-search {
+  margin: 0 0 0.75rem;
+  max-width: none;
+}
+
 .xt-machine-card-selectable {
   -webkit-appearance: none;
   appearance: none;
