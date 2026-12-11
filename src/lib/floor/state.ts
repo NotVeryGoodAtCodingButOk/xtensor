@@ -418,7 +418,9 @@ function addMachines(state: FloorState, command: FloorCommandOf<"session.add_mac
 /**
  * «Registrar tiempo»: el tiempo es una sesión ya cerrada (el iPad no la
  * muestra), así que aquí solo se marca la etapa con la regla del último
- * operario. Solo sin cronómetro corriendo (decisión pendiente de confirmar).
+ * operario. Se permite con un cronómetro corriendo (es un intervalo pasado):
+ * ese cronómetro sigue igual. Si es el propio operario quien tiene corriendo
+ * esa misma etapa en esa máquina, la etapa tampoco se cierra (la cierra su Terminar).
  */
 function manual(state: FloorState, command: FloorCommandOf<"session.manual">): ApplyResult {
   const { workerId, machineId, stageId, minutes } = command.payload;
@@ -426,12 +428,13 @@ function manual(state: FloorState, command: FloorCommandOf<"session.manual">): A
   if (!Number.isInteger(minutes) || minutes <= 0 || minutes > MANUAL_MAX_MINUTES) {
     return fail("Escoge cuánto tiempo trabajaste.");
   }
-  if (openActivityOf(state, workerId)) return fail(OPEN_SESSION_MESSAGE);
-
   const machine = state.machines[machineId];
   if (!machine || !machine.stages[stageId]) return fail("Esa etapa no existe en la máquina.");
   if (machine.status !== "in_production") return fail("La máquina ya no está en producción.");
 
+  const own = openActivityOf(state, workerId);
+  const ownRunsIt = own?.kind === "stage" && own.stageId === stageId && own.machineIds.includes(machineId);
+  if (ownRunsIt) return ok(state);
   return completeStage(state, machinesFreeToClose(state, workerId, stageId, [machineId]), stageId, command.at);
 }
 

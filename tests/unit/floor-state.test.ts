@@ -281,9 +281,20 @@ describe("floor state: Registrar tiempo (D7)", () => {
     expect(openActivityOf(result.state, "w1")).toBeNull();
   });
 
-  it("is refused while the worker has a timer running (open question for the user)", () => {
+  it("is allowed while the worker has a timer running, and that timer is untouched", () => {
     const state = run(stateFromSnapshot(snapshot()), { type: "session.start_stage", payload: { workerId: "w1", sessionId: "s1", activityId: "a1", stageId: 1, machineIds: ["m1"] } }, T0).state;
-    expect(applyCommand(state, cmd({ type: "session.manual", payload: { workerId: "w1", machineId: "m2", stageId: 2, minutes: 30 } }, T0 + MIN))).toEqual({ ok: false, error: "Termina o pausa lo que tienes en curso." });
+    const before = openActivityOf(state, "w1");
+    const result = run(state, { type: "session.manual", payload: { workerId: "w1", machineId: "m2", stageId: 2, minutes: 30 } }, T0 + 40 * MIN);
+    expect(result.state.machines.m2.stages[2].completion).toBe(100);
+    expect(openActivityOf(result.state, "w1")).toEqual(before);
+    expect(result.state.activities).toEqual(state.activities);
+  });
+
+  it("does not close the stage the worker is running themself on that machine (their Terminar closes it)", () => {
+    const state = run(stateFromSnapshot(snapshot()), { type: "session.start_stage", payload: { workerId: "w1", sessionId: "s1", activityId: "a1", stageId: 1, machineIds: ["m1", "m2"] } }, T0).state;
+    const result = run(state, { type: "session.manual", payload: { workerId: "w1", machineId: "m1", stageId: 1, minutes: 30 } }, T0 + 40 * MIN);
+    expect(result.state.machines.m1.stages[1].completion).toBe(0);
+    expect(openActivityOf(result.state, "w1")?.segments).toEqual(openActivityOf(state, "w1")?.segments);
   });
 
   it("follows the last-worker rule: another running worker keeps the stage open", () => {

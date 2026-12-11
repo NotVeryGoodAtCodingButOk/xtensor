@@ -262,6 +262,11 @@ async function addableMachines(supabase: Supabase, machineIds: string[], stageId
  * marcada is_manual (los reportes la cuentan completa, sin recortar a la
  * jornada). Su id es el del comando: reenviarlo no la duplica. Luego marca la
  * etapa hecha con la misma regla del último operario que Terminar.
+ *
+ * Se acepta aunque el operario tenga un cronómetro abierto: la fila nace
+ * cerrada (ended_at no nulo), así que no choca con el índice único
+ * work_sessions_one_open_per_worker y la sesión abierta no se toca. Si es su
+ * propio cronómetro el que corre en esa etapa y máquina, la etapa sigue abierta.
  */
 async function manual(supabase: Supabase, context: ApplyContext, command: FloorCommandOf<"session.manual">) {
   const { workerId, machineId, stageId, minutes } = command.payload;
@@ -288,7 +293,7 @@ async function manual(supabase: Supabase, context: ApplyContext, command: FloorC
     });
   }
   await linkMachines(supabase, sessionId, [machineId]);
-  await completeStageWhereLast(supabase, context, { machineIds: [machineId], stageId, workerId });
+  await completeStageWhereLast(supabase, context, { machineIds: [machineId], stageId, workerId, includeSelf: true });
 }
 
 async function finishPaused(supabase: Supabase, context: ApplyContext, command: FloorCommandOf<"activity.finish_paused">) {
@@ -320,18 +325,19 @@ async function finishPaused(supabase: Supabase, context: ApplyContext, command: 
  */
 async function machinesBusyWithOthers(
   supabase: Supabase,
-  input: { machineIds: string[]; stageId: number; workerId: string },
+  input: { machineIds: string[]; stageId: number; workerId: string; includeSelf?: boolean },
 ): Promise<Set<string>> {
   const machineIds = [...new Set(input.machineIds)];
   if (machineIds.length === 0) return new Set();
-  const { data, error } = await supabase
+  let query = supabase
     .from("work_sessions")
     .select("id, work_session_machines!inner(machine_id)")
     .eq("kind", "stage")
     .eq("stage_id", input.stageId)
-    .is("ended_at", null)
-    .neq("worker_id", input.workerId)
-    .in("work_session_machines.machine_id", machineIds);
+    .is("ended_at", null);
+  // «Registrar tiempo» cuenta también el cronómetro del propio operario.
+  if (!input.includeSelf) query = query.neq("worker_id", input.workerId);
+  const { data, error } = await query.in("work_session_machines.machine_id", machineIds);
   if (error) throw new Error(`No se pudo verificar a los demás operarios: ${error.message}`);
   const busy = new Set<string>();
   for (const row of (data ?? []) as unknown as Array<{ work_session_machines: Array<{ machine_id: string }> }>) {
@@ -348,7 +354,7 @@ async function machinesBusyWithOthers(
 async function completeStageWhereLast(
   supabase: Supabase,
   context: ApplyContext,
-  input: { machineIds: string[]; stageId: number; workerId: string },
+  input: { machineIds: string[]; stageId: number; workerId: string; includeSelf?: boolean },
 ) {
   const busy = await machinesBusyWithOthers(supabase, input);
   const machineIds = [...new Set(input.machineIds)].filter((id) => !busy.has(id));

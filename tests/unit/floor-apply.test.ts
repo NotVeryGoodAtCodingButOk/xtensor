@@ -256,6 +256,47 @@ describe("server: Registrar tiempo (D7)", () => {
     expect(completion("m1", 1)).toBe(0);
   });
 
+  it("is applied while the worker has a timer open: the open session stays as it was and the open-session index is not hit", async () => {
+    await apply("session.start_stage", { workerId: "w1", sessionId: "s1", activityId: "a1", stageId: 1, machineIds: ["m1"] }, T0);
+    const openBefore = { ...session("s1") };
+    const tap = T0 + 3 * 60 * MIN; // 13:00
+    const { flags } = await apply("session.manual", { workerId: "w1", machineId: "m2", stageId: 2, minutes: 90 }, tap, "manual-open");
+    expect(flags).toEqual([]);
+    expect(session("s1")).toEqual(openBefore);
+    expect(session("manual-open")).toMatchObject({ ended_at: iso(tap), is_manual: true });
+    expect(sessions().filter((row) => row.worker_id === "w1" && row.ended_at === null).map((row) => row.id)).toEqual(["s1"]);
+    expect(completion("m2", 2)).toBe(100);
+
+    // Reportes: el cronómetro abierto recortado a la jornada (10:00–13:00 menos el almuerzo = 150)
+    // más la sesión manual completa (90, aunque cruce el almuerzo). Se solapan y cuentan las dos.
+    const summary = summarizeLabor({
+      sessions: laborSessions(),
+      workers: [{ id: "w1", fullName: "Ana", hourlyCostCop: 10_000 }],
+      machines: [],
+      stages: [],
+      shift,
+      holidays: [],
+      range: { startIso: iso(T0 - 12 * 60 * MIN), endIso: iso(T0 + 12 * 60 * MIN) },
+      now: new Date(tap),
+      hourlyCostFallback: 0,
+      estimateHours: () => 0,
+    });
+    expect(summary.byWorker.find((row) => row.workerId === "w1")?.registeredMinutes).toBeCloseTo(150 + 90);
+
+    // Su Terminar después sigue funcionando sobre la sesión abierta.
+    await apply("session.finish", { workerId: "w1", sessionId: "s1" }, tap + 10 * MIN);
+    expect(session("s1")).toMatchObject({ end_reason: "completed" });
+    expect(completion("m1", 1)).toBe(100);
+  });
+
+  it("leaves the stage open when the same worker's own timer runs it on that machine", async () => {
+    await apply("session.start_stage", { workerId: "w1", sessionId: "s1", activityId: "a1", stageId: 1, machineIds: ["m1", "m2"] }, T0);
+    await apply("session.manual", { workerId: "w1", machineId: "m1", stageId: 1, minutes: 20 }, T0 + 30 * MIN, "manual-own");
+    expect(session("manual-own")).toMatchObject({ is_manual: true });
+    expect(completion("m1", 1)).toBe(0);
+    expect(session("s1").ended_at).toBeNull();
+  });
+
   it("keeps the time and flags it when the machine already left production", async () => {
     const { flags } = await apply("session.manual", { workerId: "w1", machineId: "m4", stageId: 1, minutes: 15 }, T0, "manual-3");
     expect(session("manual-3")).toMatchObject({ is_manual: true });

@@ -298,7 +298,6 @@ export function TaskGrid({
                       <button
                         type="button"
                         className="xt-task-card-link"
-                        disabled={hasOtherOpenSession}
                         onClick={() => setManualStage({ id: card.stageId, name: card.name })}
                       >
                         Registrar tiempo
