@@ -627,3 +627,59 @@ export async function buildPreviosWorkbook(rows: MachinePrevioListRow[]): Promis
   const buffer = await workbook.xlsx.writeBuffer();
   return Buffer.from(buffer);
 }
+
+export async function buildProductivityWorkbook(
+  rows: Array<{
+    serialNumber: number;
+    clientName: string;
+    equipmentName: string;
+    orderToCompletionHours: number | null;
+    productionHours: number | null;
+    laborCostPctOfSale: number | null;
+    isProductionLate: boolean;
+    promisedDate: string;
+    productionCompletedAt: string | null;
+  }>,
+): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "XTENSOR";
+  workbook.created = new Date();
+  const sheet = workbook.addWorksheet("Productividad");
+
+  const columns = [
+    { header: "SERIAL", key: "serial", width: 10 },
+    { header: "Cliente", key: "client", width: 26 },
+    { header: "Equipo", key: "product", width: 30 },
+    { header: "Pedido → terminado (h)", key: "orderHours", width: 22 },
+    { header: "Producción → terminado (h)", key: "prodHours", width: 24 },
+    { header: "Mano de obra % (aprox. por fechas)", key: "labor", width: 30 },
+    { header: "A tiempo", key: "onTime", width: 10 },
+    { header: "Fecha prometida", key: "promised", width: 16 },
+    { header: "Fecha terminada", key: "completed", width: 16 },
+  ];
+  sheet.columns = columns.map(({ key, width }) => ({ key, width }));
+  const headerRow = sheet.addRow(Object.fromEntries(columns.map((c) => [c.key, c.header])));
+  headerRow.font = { bold: true, color: { argb: "FF111111" } };
+  headerRow.eachCell((cell) => {
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF2C200" } };
+    cell.alignment = { vertical: "middle", wrapText: true };
+  });
+
+  const round1 = (v: number | null) => (v === null || !Number.isFinite(v) ? "" : Math.round(v * 10) / 10);
+  for (const m of rows) {
+    sheet.addRow({
+      serial: m.serialNumber,
+      client: m.clientName,
+      product: m.equipmentName,
+      orderHours: round1(m.orderToCompletionHours),
+      prodHours: round1(m.productionHours),
+      labor: round1(m.laborCostPctOfSale),
+      onTime: m.isProductionLate ? "No" : "Sí",
+      promised: m.promisedDate ? formatDateEs(m.promisedDate) : "",
+      completed: m.productionCompletedAt ? formatDateEs(m.productionCompletedAt.slice(0, 10)) : "",
+    });
+  }
+  sheet.views = [{ state: "frozen", ySplit: 1 }];
+
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+}

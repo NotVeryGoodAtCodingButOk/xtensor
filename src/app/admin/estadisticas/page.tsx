@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Activity, AlertTriangle, BarChart3, Coins, Package, RefreshCcw, Truck, Users } from "lucide-react";
+import { Activity, AlertTriangle, BarChart3, Coins, Download, Package, RefreshCcw, Truck, Users } from "lucide-react";
 
 export const metadata: Metadata = { title: "Estadísticas XTENSOR" };
 import { StatisticsTabs } from "@/components/admin/statistics-tabs";
@@ -182,11 +182,19 @@ export default async function StatisticsPage({
       {/* Productividad por máquina */}
       <section className="mb-5">
         <Card>
-          <CardHeader>
-            <CardTitle>Productividad por máquina</CardTitle>
-            <CardDescription>
-              Tiempo desde el pedido y desde el inicio de producción hasta Empacar 100%, por máquina del rango.
-            </CardDescription>
+          <CardHeader className="flex-row items-start justify-between gap-3">
+            <div>
+              <CardTitle>Productividad por máquina</CardTitle>
+              <CardDescription>
+                Tiempo desde el pedido y desde el inicio de producción hasta Empacar 100%, por máquina del rango.
+              </CardDescription>
+            </div>
+            <Button asChild variant="outline" size="sm">
+              <a href={`/admin/estadisticas/export?rango=${dashboard.range.preset}`}>
+                <Download className="h-4 w-4" />
+                Excel
+              </a>
+            </Button>
           </CardHeader>
           <CardContent>
             <StatsTable
@@ -291,33 +299,6 @@ export default async function StatisticsPage({
                   formatLeadTime(previo.medianHours),
                   formatLeadTime(previo.p90Hours),
                   formatLeadTime(previo.maxHours),
-                ])}
-            />
-          </CardContent>
-        </Card>
-      </section>
-
-      {/* Previos pendientes seguidos */}
-      <section className="mb-5">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Package className="h-5 w-5" />
-              Previos pendientes seguidos
-            </CardTitle>
-            <CardDescription>Pedidos que aún no se reciben — láser, torno armado, torno ensamble y cojines, por antigüedad.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <StatsTable
-              empty="No hay previos seguidos pendientes de recibir."
-              headers={["SERIAL", "Previo", "Antigüedad", "Cliente"]}
-              rows={dashboard.pendingPrevios
-                .filter((previo) => isTrackedPrevio(previo.previoName))
-                .map((previo) => [
-                  `#${previo.serialNumber}`,
-                  previo.previoName,
-                  formatLeadTime(previo.agingHours),
-                  previo.clientName,
                 ])}
             />
           </CardContent>

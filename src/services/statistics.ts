@@ -363,6 +363,8 @@ export async function getStatisticsDashboard(input: {
   settings: ProductionSettings;
   holidays: Holiday[];
   now?: Date;
+  /** Máquinas en la tabla de productividad; `null` = todas (para el Excel). */
+  productivityLimit?: number | null;
 }) {
   const supabase = createSupabaseAdminClient();
   const [machinesResult, warrantyResult] = await Promise.all([
@@ -387,6 +389,7 @@ export async function getStatisticsDashboard(input: {
     settings: input.settings,
     holidays: input.holidays,
     now: input.now,
+    productivityLimit: input.productivityLimit,
   });
 }
 
@@ -442,6 +445,7 @@ export function buildStatisticsDashboard(input: {
   settings: ProductionSettings;
   holidays: Holiday[];
   now?: Date;
+  productivityLimit?: number | null;
 }): StatisticsDashboardData {
   const now = input.now ?? new Date();
   const machineTimings = input.machines.map((machine) =>
@@ -532,7 +536,7 @@ export function buildStatisticsDashboard(input: {
       if (!b.productionCompletedAt) return -1;
       return compareIso(b.productionCompletedAt, a.productionCompletedAt);
     })
-    .slice(0, 30)
+    .slice(0, input.productivityLimit === null ? undefined : (input.productivityLimit ?? 30))
     .map((m) => ({
       machineId: m.id,
       serialNumber: m.serialNumber,
