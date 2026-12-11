@@ -59,8 +59,7 @@ function toBarRow(row: MachineTimeRow): TimeBarRow {
       note: stage.reprocessHours > 0 ? `${formatLaborHours(stage.reprocessHours)} reproceso` : undefined,
     })),
     totalHours: row.spentHours,
-    totalNote: row.budgetHours > 0 ? `de ${formatLaborHours(row.budgetHours)} máx` : "sin máximo",
-    markerHours: row.budgetHours,
+    referenceHours: row.budgetHours,
   };
 }
 
@@ -112,13 +111,19 @@ export default async function MachineTimePage({
               Por serial
             </CardTitle>
             <CardDescription>
-              Horas de jornada por etapa (incluye reproceso). El largo de la barra compara las máquinas entre sí; pasa el
+              Horas de jornada por etapa (incluye reproceso). Cada barra completa es el máximo de horas de esa máquina (100%); pasa el
               cursor por un color para ver la etapa. Toca un serial para ver su ficha.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
-            <TimeLegend marker />
-            <TimeBarList rows={report.machines.map(toBarRow)} empty="No hay seriales con cronómetros con estos filtros." />
+            <TimeLegend />
+            <TimeBarList
+              rows={report.machines.map(toBarRow)}
+              empty="No hay seriales con cronómetros con estos filtros."
+              scaling="reference"
+              excessToggle
+              noReferenceText="Sin presupuesto de horas (falta el precio)"
+            />
             {report.withoutTimersCount > 0 ? (
               <p className="text-xs text-[var(--xt-steel)]">
                 {report.withoutTimersCount} serial{report.withoutTimersCount === 1 ? "" : "es"} de este filtro no
