@@ -20,6 +20,13 @@ describe("Alargar jornada: formulario", () => {
     expect(parseExtensionMinutes({ minutes: "custom", hours: "2", mins: "" }, 449)).toBe(120);
   });
 
+  it("'No extender' is 0 only for a worker", () => {
+    expect(parseExtensionMinutes({ minutes: "none" }, 449, { allowZero: true })).toBe(0);
+    expect(parseExtensionMinutes({ minutes: "none" }, 449)).toBeNull();
+    // El campo libre en 0 sigue sin valer (para no extender está el botón).
+    expect(parseExtensionMinutes({ minutes: "custom", hours: "0", mins: "0" }, 449, { allowZero: true })).toBeNull();
+  });
+
   it("rejects zero, negatives, fractions, bad minutes and anything past midnight", () => {
     expect(parseExtensionMinutes({ minutes: "custom", hours: "", mins: "" }, 449)).toBeNull();
     expect(parseExtensionMinutes({ minutes: "0" }, 449)).toBeNull();
@@ -52,6 +59,7 @@ describe("ShiftExtensionCard", () => {
         workers: [
           { id: "w1", name: "Ana", own: { id: "e1", minutes: 120 } },
           { id: "w2", name: "Beto", own: null },
+          { id: "w3", name: "Juan", own: { id: "e3", minutes: 0 } },
         ],
         maxMinutes: 449,
         error: null,
@@ -61,6 +69,10 @@ describe("ShiftExtensionCard", () => {
     expect(html).toContain("Planta: hasta 17:30 (+1 h)");
     expect(html).toContain("Ana hasta 18:30");
     expect(html).toContain("como la planta, hasta 17:30");
+    expect(html).toContain("Juan sin extensión");
+    expect(html).toContain("sin extensión, hasta 16:30");
+    // "No extender" solo por operario (3), no en el formulario de la planta.
+    expect(html.match(/No extender/g)).toHaveLength(3);
     for (const label of ["30 min", "1 h", "1 h 30", "2 h", "3 h", "Aplicar", "Cancelar", "Quitar", "Por operario"]) {
       expect(html).toContain(label);
     }

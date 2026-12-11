@@ -96,6 +96,24 @@ describe("Alargar jornada", () => {
     expect(minutes("2026-12-10T16:00", "2026-12-10T20:00", longer, WORKER_A)).toBe(150);
   });
 
+  it("'No extender' (worker 0) keeps that worker at the normal end even if the plant is extended", () => {
+    const extensions: ShiftExtension[] = [plantHour, { date: "2026-12-10", workerId: WORKER_A, extraMinutes: 0 }];
+    expect(extensionMinutesFor(extensions, "2026-12-10", WORKER_A)).toBe(0);
+    expect(extensionMinutesFor(extensions, "2026-12-10", WORKER_B)).toBe(60);
+    // A se congela a las 16:30; B sigue hasta las 17:30.
+    expect(minutes("2026-12-10T16:00", "2026-12-10T18:00", extensions, WORKER_A)).toBe(30);
+    expect(minutes("2026-12-10T16:00", "2026-12-10T18:00", extensions, WORKER_B)).toBe(90);
+    expect(shiftStateAt(at("2026-12-10T16:45"), calendar(extensions), holidays, WORKER_A)).toMatchObject({ reason: "off" });
+    expect(availableShiftMinutes("2026-12-10", calendar(extensions), holidays, WORKER_A)).toBe(525);
+    // La fila de 0 del operario cuenta como vigente; una de planta en 0 no vale.
+    expect(
+      toActiveShiftExtensions([
+        { workDate: "2026-12-10", workerId: WORKER_A, extraMinutes: 0, cancelledAt: null },
+        { workDate: "2026-12-10", workerId: null, extraMinutes: 0, cancelledAt: null },
+      ]),
+    ).toEqual([{ date: "2026-12-10", workerId: WORKER_A, extraMinutes: 0 }]);
+  });
+
   it("a worker-only extension does not affect other workers", () => {
     const extensions: ShiftExtension[] = [{ date: "2026-12-10", workerId: WORKER_A, extraMinutes: 60 }];
     expect(minutes("2026-12-10T16:00", "2026-12-10T18:00", extensions, WORKER_A)).toBe(90);

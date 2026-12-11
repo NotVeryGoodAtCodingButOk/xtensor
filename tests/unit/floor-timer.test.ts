@@ -184,6 +184,22 @@ describe("iPad timer (liveTimerAt)", () => {
     expect(timerOf(openSessionView(state, "w2")!, at("2026-12-10T18:00")).elapsedMs).toBe(60 * MIN);
   });
 
+  it("a worker set to 'No extender' freezes at the normal end while the plant keeps going, matching the reports", () => {
+    const extensions: ShiftExtension[] = [
+      { date: "2026-12-10", workerId: null, extraMinutes: 60 },
+      { date: "2026-12-10", workerId: "w1", extraMinutes: 0 },
+    ];
+    const ana = activity("w1", [[at("2026-12-10T16:00"), null]]);
+    const beto = activity("w2", [[at("2026-12-10T16:00"), null]]);
+    const serverNow = at("2026-12-10T17:10");
+    const state = stateFromSnapshot(snapshot([ana, beto], extensions, serverNow));
+
+    expect(timerOf(openSessionView(state, "w1")!, serverNow)).toEqual({ elapsedMs: 30 * MIN, frozenLabel: "Fuera de turno" });
+    expect(timerOf(openSessionView(state, "w2")!, serverNow)).toEqual({ elapsedMs: 70 * MIN, frozenLabel: null });
+    expect(reportMinutes(ana, extensions, serverNow)).toBe(30);
+    expect(reportMinutes(beto, extensions, serverNow)).toBe(70);
+  });
+
   it("paused activities show the effective (shift-clipped) accumulated time", () => {
     // Jue 16:00 → vie 07:30 pausado: 30 + 30 min efectivos (no 15 h 30 de reloj).
     const paused = activity("w1", [[at("2026-12-10T16:00"), at("2026-12-11T07:30")]]);

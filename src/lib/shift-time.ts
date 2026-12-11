@@ -17,8 +17,9 @@ export type ShiftBreakSpec = { start: string; minutes: number };
 
 /**
  * Minutos extra después del cierre de un día. `workerId` null = toda la
- * planta; una fila del operario para esa fecha reemplaza la de la planta.
- * Solo se pasan las vigentes (no canceladas).
+ * planta; una fila del operario para esa fecha reemplaza la de la planta, y
+ * con 0 ("No extender") ese operario cierra a la hora normal aunque la planta
+ * se alargue. Solo se pasan las vigentes (no canceladas).
  */
 export type ShiftExtension = { date: string; workerId: string | null; extraMinutes: number };
 
@@ -39,7 +40,7 @@ export function toActiveShiftExtensions(
   rows: Array<{ workDate: string; workerId: string | null; extraMinutes: number; cancelledAt?: string | null }>,
 ): ShiftExtension[] {
   return rows
-    .filter((row) => !row.cancelledAt && row.extraMinutes > 0)
+    .filter((row) => !row.cancelledAt && isValidExtension(row.workerId, row.extraMinutes))
     .map((row) => ({ date: row.workDate, workerId: row.workerId, extraMinutes: row.extraMinutes }));
 }
 
@@ -82,9 +83,14 @@ export function addDaysToDateKey(dateKey: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
+/** Planta: más de 0 minutos. Operario: 0 o más (0 = "No extender"). */
+function isValidExtension(workerId: string | null, extraMinutes: number): boolean {
+  return Number.isFinite(extraMinutes) && (workerId === null ? extraMinutes > 0 : extraMinutes >= 0);
+}
+
 /**
- * Minutos extra de `workerId` en `dateKey`: los suyos si tiene, si no los de
- * la planta, si no 0. Con varias filas del mismo alcance gana la última.
+ * Minutos extra de `workerId` en `dateKey`: los suyos si tiene (aunque sean 0),
+ * si no los de la planta, si no 0. Con varias filas del mismo alcance gana la última.
  */
 export function extensionMinutesFor(
   extensions: ShiftExtension[] | undefined,
@@ -95,7 +101,7 @@ export function extensionMinutesFor(
   let plant = 0;
   let own: number | null = null;
   for (const extension of extensions) {
-    if (extension.date !== dateKey || !(extension.extraMinutes > 0)) continue;
+    if (extension.date !== dateKey || !isValidExtension(extension.workerId, extension.extraMinutes)) continue;
     if (extension.workerId === null) plant = extension.extraMinutes;
     else if (workerId !== null && extension.workerId === workerId) own = extension.extraMinutes;
   }

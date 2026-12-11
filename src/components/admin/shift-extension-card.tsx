@@ -3,7 +3,7 @@ import { cancelShiftExtensionAction, setShiftExtensionAction } from "@/app/admin
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { clockAfter, EXTENSION_PRESETS, formatExtraMinutes } from "@/lib/shift-extension-form";
+import { clockAfter, EXTENSION_PRESETS, formatExtraMinutes, NO_EXTENSION_VALUE } from "@/lib/shift-extension-form";
 
 export type ShiftExtensionCardProps = {
   /** "jueves 10 de diciembre". */
@@ -13,6 +13,7 @@ export type ShiftExtensionCardProps = {
   /** Por qué hoy no hay jornada ("Hoy es festivo", "Hoy no hay jornada"). */
   noShiftReason: string;
   plant: { id: string; minutes: number } | null;
+  /** `own.minutes` 0 = "No extender": cierra a la hora normal aunque la planta se alargue. */
   workers: Array<{ id: string; name: string; own: { id: string; minutes: number } | null }>;
   maxMinutes: number;
   error: string | null;
@@ -65,7 +66,11 @@ export function ShiftExtensionCard(props: ShiftExtensionCardProps) {
                 <p className="text-[var(--xt-steel)]">
                   Con su propio tiempo:{" "}
                   {overrides
-                    .map((worker) => `${worker.name} hasta ${clockAfter(shift.end, worker.own?.minutes ?? 0)}`)
+                    .map((worker) =>
+                      worker.own?.minutes === 0
+                        ? `${worker.name} sin extensión`
+                        : `${worker.name} hasta ${clockAfter(shift.end, worker.own?.minutes ?? 0)}`,
+                    )
                     .join(" · ")}
                 </p>
               ) : null}
@@ -81,15 +86,22 @@ export function ShiftExtensionCard(props: ShiftExtensionCardProps) {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold">{worker.name}:</span>
                       <span>
-                        {worker.own
-                          ? `hasta ${clockAfter(shift.end, worker.own.minutes)} (+${formatExtraMinutes(worker.own.minutes)}, propio)`
+                        {worker.own?.minutes === 0
+                          ? `sin extensión, hasta ${shift.end}`
+                          : worker.own
+                            ? `hasta ${clockAfter(shift.end, worker.own.minutes)} (+${formatExtraMinutes(worker.own.minutes)}, propio)`
                           : plant && plantEnd
                             ? `como la planta, hasta ${plantEnd}`
                             : `hasta ${shift.end}`}
                       </span>
                       {worker.own ? <CancelButton id={worker.own.id} label="Quitar" /> : null}
                     </div>
-                    <ExtensionForm workerId={worker.id} current={worker.own?.minutes ?? null} maxMinutes={props.maxMinutes} />
+                    <ExtensionForm
+                      workerId={worker.id}
+                      current={worker.own?.minutes ?? null}
+                      maxMinutes={props.maxMinutes}
+                      allowNoExtension
+                    />
                   </div>
                 ))}
               </div>
@@ -110,14 +122,28 @@ function ExtensionForm({
   workerId,
   current,
   maxMinutes,
+  allowNoExtension = false,
 }: {
   workerId: string | null;
   current: number | null;
   maxMinutes: number;
+  /** Botón "No extender" (solo por operario). */
+  allowNoExtension?: boolean;
 }) {
   return (
     <form action={setShiftExtensionAction} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="worker_id" value={workerId ?? ""} />
+      {allowNoExtension ? (
+        <Button
+          type="submit"
+          name="minutes"
+          value={NO_EXTENSION_VALUE}
+          size="sm"
+          variant={current === 0 ? "default" : "outline"}
+        >
+          No extender
+        </Button>
+      ) : null}
       {EXTENSION_PRESETS.filter((minutes) => minutes <= maxMinutes).map((minutes) => (
         <Button
           key={minutes}
