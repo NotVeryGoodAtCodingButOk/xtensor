@@ -8,7 +8,6 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireAdmin, getAdminOrAuthError } from "@/lib/admin-auth";
 import { normalizeMachineLine } from "@/lib/machine-lines";
 import {
-  ActivityTypeHasHoursError,
   createActivityType,
   deleteActivityType,
   updateActivityType,
@@ -407,26 +406,21 @@ export async function updateActivityTypeAction(formData: FormData) {
 }
 
 /**
- * Borra una actividad. Con horas registradas exige `move_to_id` y las mueve
- * ahí antes de borrar. Nunca lanza: el resultado vuelve como ?toast=
- * (actividad-eliminada | actividad-movida | actividad-con-horas | actividad-error).
+ * Elimina una actividad del catálogo (soft delete: sus horas quedan en el
+ * historial). Nunca lanza: el resultado vuelve como ?toast=
+ * (actividad-eliminada | actividad-en-curso | actividad-error).
  */
 export async function deleteActivityTypeAction(formData: FormData) {
   await requireAdmin();
   const id = String(formData.get("id") ?? "").trim();
-  const moveToId = String(formData.get("move_to_id") ?? "").trim() || null;
   let toast = "actividad-error";
 
   if (id) {
     try {
-      const outcome = await deleteActivityType(id, moveToId);
-      toast = outcome === "moved" ? "actividad-movida" : "actividad-eliminada";
+      const outcome = await deleteActivityType(id);
+      toast = outcome === "in-progress" ? "actividad-en-curso" : "actividad-eliminada";
     } catch (error) {
-      if (error instanceof ActivityTypeHasHoursError) {
-        toast = "actividad-con-horas";
-      } else {
-        console.error("No se pudo eliminar la actividad", error);
-      }
+      console.error("No se pudo eliminar la actividad", error);
     }
   }
 

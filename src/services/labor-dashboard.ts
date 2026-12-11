@@ -166,7 +166,7 @@ export async function getLaborDashboard(
     getSettings(),
     listHolidays(),
     listWorkers(false, true),
-    listActivityTypes(),
+    listActivityTypes(false, true),
   ]);
 
   const settings = mapSettings(settingsRow);

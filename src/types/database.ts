@@ -666,6 +666,7 @@ export type Database = {
           allows_machine: boolean;
           is_active: boolean;
           created_at: string;
+          deleted_at: string | null;
         };
         Insert: {
           id?: string;
@@ -675,6 +676,7 @@ export type Database = {
           allows_machine?: boolean;
           is_active?: boolean;
           created_at?: string;
+          deleted_at?: string | null;
         };
         Update: {
           id?: string;
@@ -684,6 +686,7 @@ export type Database = {
           allows_machine?: boolean;
           is_active?: boolean;
           created_at?: string;
+          deleted_at?: string | null;
         };
         Relationships: [];
       };

@@ -50,16 +50,14 @@ function buildAdminToast(toastCode: string | null, count: number) {
       };
     // Configuración → Actividades (deleteActivityTypeAction redirige con ?toast=…#actividades).
     case "actividad-eliminada":
-      return { message: "Actividad eliminada" };
-    case "actividad-movida":
       return {
         message: "Actividad eliminada",
-        description: "Sus horas pasaron a la actividad elegida.",
+        description: "Sus horas siguen en el historial.",
       };
-    case "actividad-con-horas":
+    case "actividad-en-curso":
       return {
         message: "No se eliminó la actividad",
-        description: "Esta actividad tiene horas registradas. Elige a qué actividad moverlas.",
+        description: "Hay un operario trabajando en esta actividad. Termina su cronómetro antes de eliminarla.",
       };
     case "actividad-error":
       return { message: "No se pudo eliminar la actividad" };

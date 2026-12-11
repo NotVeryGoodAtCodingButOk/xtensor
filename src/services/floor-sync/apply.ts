@@ -88,6 +88,7 @@ async function startOther(supabase: Supabase, context: ApplyContext, command: Fl
   const machineIds = [...new Set(command.payload.machineIds)];
   await assertWorker(supabase, workerId);
 
+  // Sin filtrar deleted_at: una actividad eliminada mientras la tablet estaba sin red conserva su tiempo.
   const { data: types, error: typesError } = await supabase.from("activity_types").select("id").in("id", activityTypeIds);
   if (typesError) throw new Error(`No se pudieron verificar las actividades: ${typesError.message}`);
   if ((types ?? []).length !== activityTypeIds.length) {
