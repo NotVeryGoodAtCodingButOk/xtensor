@@ -1,6 +1,6 @@
 import { DEFAULT_STAGES } from "@/services/calculations";
 import { getLaborDashboard, type LaborRange } from "@/services/labor-dashboard";
-import type { LaborSummary } from "@/services/labor-time";
+import { workedMinutes, type FactoryShift, type HolidaySet, type LaborSummary } from "@/services/labor-time";
 
 // Estadísticas → Tiempos operarios: en qué se le fue el tiempo a cada operario
 // dentro de un rango (horas por etapa + actividades sin etapa). Sale del mismo
@@ -32,6 +32,12 @@ export type WorkerTimeRow = {
   activityHours: number;
   /** Mayor a menor. */
   activities: WorkerTimeActivity[];
+  /**
+   * Horas que el operario podía registrar en el rango, de su inicio hasta
+   * ahora (y desde que se creó): jornada neta de pausas, sin festivos ni días
+   * libres, más sus extensiones. Es el 100% de la barra.
+   */
+  referenceHours: number;
 };
 
 export type WorkerTimeReport = {
@@ -41,13 +47,42 @@ export type WorkerTimeReport = {
 
 export async function getWorkerTimeReport(range: LaborRange): Promise<WorkerTimeReport> {
   const dashboard = await getLaborDashboard(range);
-  return { range, workers: buildWorkerTimeRows(dashboard.summary) };
+  const now = new Date();
+  const rows = buildWorkerTimeRows(dashboard.summary).map((row) => ({
+    ...row,
+    referenceHours:
+      availableMinutesInRange(range, now, dashboard.shift, dashboard.holidays, row.workerId, dashboard.workerCreatedAt[row.workerId]) / 60,
+  }));
+  return { range, workers: rows };
+}
+
+/**
+ * Minutos que un operario podía trabajar en el rango: de max(inicio, creación)
+ * a min(fin, ahora), según la jornada de planta (pausas, festivos, sábado) y
+ * las extensiones de `shift.extensions` (la del operario, incluso 0 = "No
+ * extender", gana a la de toda la planta).
+ */
+export function availableMinutesInRange(
+  range: Pick<LaborRange, "startIso" | "endIso">,
+  now: Date,
+  shift: FactoryShift,
+  holidays: HolidaySet,
+  workerId: string,
+  workerCreatedAt?: string | null,
+): number {
+  const startMs = Math.max(
+    new Date(range.startIso).getTime(),
+    workerCreatedAt ? new Date(workerCreatedAt).getTime() : Number.NEGATIVE_INFINITY,
+  );
+  const endMs = Math.min(new Date(range.endIso).getTime(), now.getTime());
+  if (!(endMs > startMs)) return 0;
+  return workedMinutes(new Date(startMs).toISOString(), new Date(endMs).toISOString(), shift, holidays, workerId);
 }
 
 /** Una fila por operario con al menos un minuto registrado, de más a menos horas. */
 export function buildWorkerTimeRows(
   summary: Pick<LaborSummary, "byWorker" | "byWorkerMachine" | "byWorkerActivityType">,
-): WorkerTimeRow[] {
+): Array<Omit<WorkerTimeRow, "referenceHours">> {
   const orderedStages = [...DEFAULT_STAGES].sort((a, b) => a.displayOrder - b.displayOrder);
 
   return summary.byWorker
