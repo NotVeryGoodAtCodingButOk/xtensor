@@ -36,7 +36,8 @@ function viewFromSearch(search: string): FloorView | null {
     case "operarios":
       return { name: "operarios" };
     case "maquinas":
-      return { name: "maquinas", modo: params.get("modo") === "varias" ? "varias" : "una" };
+      // «Varias» es el modo por defecto; «Una» sigue a un toque.
+      return { name: "maquinas", modo: params.get("modo") === "una" ? "una" : "varias" };
     case "maquina":
       return params.get("id") ? { name: "maquina", id: params.get("id") as string } : null;
     case "grupo": {
@@ -143,7 +144,7 @@ export function FloorApp() {
             badges={workerBadges(state)}
             onSelect={(workerId) => {
               getFloorClient().selectWorker(workerId);
-              navigate({ name: "maquinas", modo: "una" });
+              navigate({ name: "maquinas", modo: "varias" });
             }}
           />
         </section>
@@ -215,7 +216,9 @@ function WorkerViews({
   const paused = pausedViews(state, workerId);
   const machines = machinesInProduction(state);
   const stageNames = useMemo(() => Object.fromEntries(state.stages.map((stage) => [stage.id, stage.name])), [state.stages]);
-  const toList = () => navigate({ name: "maquinas", modo: "una" });
+  const toList = () => navigate({ name: "maquinas", modo: "varias" });
+  // Tras «Agregar máquina» se pasa al grupo con todas, donde está la tarjeta en curso.
+  const toGroup = (machineIds: string[]) => navigate({ name: "grupo", ids: machineIds });
 
   const headerProps = { workerName, workerColor, online, pendingCount, onOperarios };
 
@@ -237,7 +240,9 @@ function WorkerViews({
             />
           }
         />
-        {openSession ? <ActiveSessionBar workerId={workerId} session={openSession} dispatch={dispatch} /> : null}
+        {openSession ? (
+          <ActiveSessionBar workerId={workerId} session={openSession} dispatch={dispatch} onMachinesAdded={toGroup} />
+        ) : null}
         <PausedActivitiesBar
           workerId={workerId}
           activities={paused}
@@ -360,7 +365,9 @@ function WorkerViews({
         )}
       </FloorWorkerHeader>
 
-      {openSession ? <ActiveSessionBar workerId={workerId} session={openSession} dispatch={dispatch} /> : null}
+      {openSession ? (
+        <ActiveSessionBar workerId={workerId} session={openSession} dispatch={dispatch} onMachinesAdded={toGroup} />
+      ) : null}
 
       <TaskGrid
         // Cambiar de máquina o grupo reinicia avisos y la barra de volver.
@@ -380,6 +387,7 @@ function WorkerViews({
           accumulatedMs: activity.accumulatedMs,
         }))}
         dispatch={dispatch}
+        onMachinesAdded={toGroup}
         onReturnToWorkers={onOperarios}
       />
     </div>

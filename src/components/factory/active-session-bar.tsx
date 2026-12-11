@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AddMachinesButton } from "@/components/factory/add-machines-button";
 import type { DispatchResult } from "@/lib/floor/client";
 import type { FloorIntent } from "@/lib/floor/commands";
 import { liveTimerAt } from "@/lib/floor/timer";
@@ -10,19 +11,23 @@ import { formatElapsedTime, formatMachineList, isStartedBeforeToday } from "@/li
 /**
  * Sticky bar shown on the machine list, detail and group views whenever the
  * active worker has an open time-capture session. Lets them Terminar/Pausar
- * without hunting for the matching stage card. Funciona sin red.
+ * (and add machines to a running stage) without hunting for the matching
+ * stage card. Funciona sin red.
  */
 export function ActiveSessionBar({
   workerId,
   session,
   dispatch,
   onDone,
+  onMachinesAdded,
 }: {
   workerId: string;
   session: FloorSessionView;
   dispatch: (intent: FloorIntent) => DispatchResult;
   /** Después de pausar o terminar (para mostrar la barra de volver a operarios). */
   onDone?: (result: Extract<DispatchResult, { ok: true }>) => void;
+  /** Después de «Agregar máquina», con todas las máquinas del cronómetro. */
+  onMachinesAdded?: (machineIds: string[]) => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +76,13 @@ export function ActiveSessionBar({
           {timer.frozenLabel ? <span className="xt-active-bar-frozen"> · {timer.frozenLabel}</span> : null}
         </p>
         <div className="xt-active-bar-actions">
+          <AddMachinesButton
+            workerId={workerId}
+            session={session}
+            dispatch={dispatch}
+            onAdded={onMachinesAdded}
+            className="xt-active-bar-btn xt-active-bar-btn-pause"
+          />
           {session.kind === "stage" ? (
             <button type="button" className="xt-active-bar-btn xt-active-bar-btn-pause" onClick={() => close("session.pause")}>
               Pausar
