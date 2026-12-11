@@ -5,6 +5,7 @@ import { RotateCcw, Truck, X } from "lucide-react";
 import { bulkDespacharTerminadosAction, reprocesarMaquinaAction } from "@/app/admin/actions";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableScroll } from "@/components/ui/table-scroll";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import { formatCurrencyCop } from "@/lib/utils";
 import type { MachineView } from "@/types/domain";
@@ -73,7 +74,7 @@ export function TerminadosTable({ machines }: { machines: MachineView[] }) {
         </form>
       )}
 
-      <div className="overflow-auto max-h-[calc(100vh-4.5rem)] border border-[var(--xt-black)] bg-[var(--xt-white)] shadow-[var(--shadow-sm)]">
+      <TableScroll className="border border-[var(--xt-black)] bg-[var(--xt-white)] shadow-[var(--shadow-sm)]">
         <Table className="min-w-[1000px] text-xs">
           <TableHeader>
             <TableRow>
@@ -151,7 +152,7 @@ export function TerminadosTable({ machines }: { machines: MachineView[] }) {
             ))}
           </TableBody>
         </Table>
-      </div>
+      </TableScroll>
     </div>
   );
 }

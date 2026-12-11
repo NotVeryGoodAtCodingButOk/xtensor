@@ -14,6 +14,7 @@ import { BUDGET_STATUS_LABEL, BudgetHoursText } from "@/components/admin/budget-
 import { formatLaborPct } from "@/components/admin/stats-ui";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableScroll } from "@/components/ui/table-scroll";
 import { ActionTooltip, CellTooltip } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { resolveMachineColorHex } from "@/lib/machine-colors";
@@ -487,7 +488,7 @@ export function ProductionTable({
     );
 
   return (
-    <div className="overflow-auto max-h-[calc(100vh-4.5rem)] border border-[var(--xt-black)] bg-[var(--xt-white)] shadow-[var(--shadow-sm)]">
+    <TableScroll className="border border-[var(--xt-black)] bg-[var(--xt-white)] shadow-[var(--shadow-sm)]">
       <Table className="min-w-[1440px] text-xs">
         <TableHeader>
           <TableRow>
@@ -785,7 +786,7 @@ export function ProductionTable({
           })}
         </TableBody>
       </Table>
-    </div>
+    </TableScroll>
   );
 }
 

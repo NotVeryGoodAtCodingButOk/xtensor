@@ -6,6 +6,7 @@ import { deleteClientAction, regenerateClientTokenAction, updateClientAction } f
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableScroll } from "@/components/ui/table-scroll";
 import { ActionTooltip } from "@/components/ui/tooltip";
 
 type ClientWithUrl = {
@@ -20,7 +21,7 @@ export function ClientsManager({ clients }: { clients: ClientWithUrl[] }) {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   return (
-    <div className="overflow-auto max-h-[calc(100vh-4.5rem)]">
+    <TableScroll>
 <Table>
       <TableHeader>
         <TableRow>
@@ -126,6 +127,6 @@ export function ClientsManager({ clients }: { clients: ClientWithUrl[] }) {
         )}
       </TableBody>
     </Table>
-</div>
+</TableScroll>
   );
 }

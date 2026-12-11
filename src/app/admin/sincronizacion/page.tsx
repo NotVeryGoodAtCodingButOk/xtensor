@@ -4,6 +4,7 @@ import { ConfigWarning } from "@/components/config-warning";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableScroll } from "@/components/ui/table-scroll";
 import { hasSupabaseConfig } from "@/lib/env";
 import { listFloorDevices, listFloorReviewItems } from "@/services/floor-review";
 import { markFloorCommandReviewedAction } from "./actions";
@@ -47,7 +48,7 @@ export default async function FloorSyncPage() {
       </div>
 
       <section className="mb-8 border border-[var(--xt-black)] bg-[var(--xt-white)] shadow-[var(--shadow-sm)]">
-        <div className="overflow-auto max-h-[calc(100vh-4.5rem)]">
+        <TableScroll>
           <Table className="min-w-[900px] text-sm">
             <TableHeader>
               <TableRow>
@@ -94,12 +95,12 @@ export default async function FloorSyncPage() {
               )}
             </TableBody>
           </Table>
-        </div>
+        </TableScroll>
       </section>
 
       <h2 className="mb-3 text-xl font-bold">Dispositivos de planta</h2>
       <section className="border border-[var(--xt-black)] bg-[var(--xt-white)] shadow-[var(--shadow-sm)]">
-        <div className="overflow-auto max-h-[calc(100vh-4.5rem)]">
+        <TableScroll>
           <Table className="min-w-[700px] text-sm">
             <TableHeader>
               <TableRow>
@@ -130,7 +131,7 @@ export default async function FloorSyncPage() {
               )}
             </TableBody>
           </Table>
-        </div>
+        </TableScroll>
       </section>
     </AdminShell>
   );

@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableScroll } from "@/components/ui/table-scroll";
 import { formatCurrencyCop, formatDecimalInput } from "@/lib/utils";
 
 type Worker = {
@@ -108,7 +109,7 @@ export function WorkersManager({ workers }: { workers: Worker[] }) {
         </Button>
       </div>
 
-      <div className="overflow-auto max-h-[calc(100vh-4.5rem)]">
+      <TableScroll>
 <Table>
         <TableHeader>
           <TableRow>
@@ -179,7 +180,7 @@ export function WorkersManager({ workers }: { workers: Worker[] }) {
           )}
         </TableBody>
       </Table>
-</div>
+</TableScroll>
     </div>
   );
 }

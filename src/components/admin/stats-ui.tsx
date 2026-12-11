@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableScroll } from "@/components/ui/table-scroll";
 import { cn } from "@/lib/utils";
 
 /**
@@ -64,7 +65,7 @@ export function StatsTable({
   }
 
   return (
-    <div className="overflow-auto max-h-[calc(100vh-4.5rem)] border border-[var(--xt-cement)]">
+    <TableScroll className="border border-[var(--xt-cement)]">
       <Table>
         <TableHeader>
           <TableRow>
@@ -85,7 +86,7 @@ export function StatsTable({
           ))}
         </TableBody>
       </Table>
-    </div>
+    </TableScroll>
   );
 }
 

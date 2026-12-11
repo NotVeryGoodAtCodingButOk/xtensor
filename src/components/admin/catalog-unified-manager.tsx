@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableScroll } from "@/components/ui/table-scroll";
 import { MACHINE_LINE_OPTIONS, normalizeMachineLine } from "@/lib/machine-lines";
 import { cn, formatCurrencyCop } from "@/lib/utils";
 import type { Database } from "@/types/database";
@@ -287,7 +288,7 @@ export function CatalogUnifiedManager({
           </div>
         </div>
 
-        <div className="overflow-auto max-h-[calc(100vh-4.5rem)] border border-[var(--xt-black)] bg-[var(--xt-white)] shadow-[var(--shadow-sm)]">
+        <TableScroll className="border border-[var(--xt-black)] bg-[var(--xt-white)] shadow-[var(--shadow-sm)]">
           <Table className="min-w-[1040px] text-xs">
             <TableHeader>
               <TableRow>
@@ -374,7 +375,7 @@ export function CatalogUnifiedManager({
               })}
             </TableBody>
           </Table>
-        </div>
+        </TableScroll>
       </div>
     </div>
   );

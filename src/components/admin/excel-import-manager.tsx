@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableScroll } from "@/components/ui/table-scroll";
 import { formatDateEs } from "@/services/schedule";
 
 type CatalogOption = { id: string; code: string; name: string };
@@ -401,7 +402,7 @@ export function ExcelImportManager({
                 </div>
               ) : null}
 
-              <div className="overflow-auto max-h-[calc(100vh-4.5rem)]">
+              <TableScroll>
                 <Table className="min-w-[1060px]">
                   <TableHeader>
                     <TableRow>
@@ -502,7 +503,7 @@ export function ExcelImportManager({
                     })}
                   </TableBody>
                 </Table>
-              </div>
+              </TableScroll>
             </CardContent>
           </Card>
         );

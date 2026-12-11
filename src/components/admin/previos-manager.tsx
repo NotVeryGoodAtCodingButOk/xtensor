@@ -8,6 +8,7 @@ import { deleteMachinesFromPreviosAction, sendToProductionAction, toggleMachineP
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableScroll } from "@/components/ui/table-scroll";
 import { ActionTooltip, CellTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { formatDateEs } from "@/services/schedule";
@@ -444,7 +445,7 @@ export function PreviosManager({
             </div>
           )}
         </div>
-        <div className="overflow-auto max-h-[calc(100vh-4.5rem)]">
+        <TableScroll>
           <Table className="min-w-[2100px] text-xs">
             <TableHeader>
               <TableRow>
@@ -573,7 +574,7 @@ export function PreviosManager({
               )}
             </TableBody>
           </Table>
-        </div>
+        </TableScroll>
       </div>
 
       {/* In production — previos tracking continues, no send/ship actions */}
@@ -585,7 +586,7 @@ export function PreviosManager({
               {filteredProduction.length} máquina{filteredProduction.length === 1 ? "" : "s"} ya en producción · seguimiento de previos
             </p>
           </div>
-          <div className="overflow-auto max-h-[calc(100vh-4.5rem)]">
+          <TableScroll>
             <Table className="min-w-[2040px] text-xs">
               <TableHeader>
                 <TableRow>
@@ -647,7 +648,7 @@ export function PreviosManager({
                 ))}
               </TableBody>
             </Table>
-          </div>
+          </TableScroll>
         </div>
       )}
     </div>
