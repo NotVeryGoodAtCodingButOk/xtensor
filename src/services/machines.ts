@@ -7,6 +7,7 @@ import {
   DEFAULT_STAGES,
   type ProductionSettings,
   resolveLaborFactor,
+  type StageDefinition,
 } from "@/services/calculations";
 import { createMachinePreviosFromEquipment } from "@/services/previos";
 import { addClientBuffer, createDeliveryDateEstimator, type Holiday } from "@/services/schedule";
@@ -141,6 +142,7 @@ export function calculateMachines(
   settings: ProductionSettings,
   holidays: Holiday[],
   startDate = new Date(),
+  stages: StageDefinition[] = DEFAULT_STAGES,
 ) {
   const queue = calculateQueue(
     machines
@@ -157,7 +159,7 @@ export function calculateMachines(
         })),
       })),
     settings,
-    DEFAULT_STAGES,
+    stages,
   );
   const calculationsById = new Map(queue.map((calculation) => [calculation.machineId, calculation]));
   const estimateDate = createDeliveryDateEstimator(startDate, settings, holidays);
@@ -459,6 +461,7 @@ function estimateQueueDates(
   settings: ProductionSettings,
   holidays: Holiday[],
   startDate?: Date,
+  stages?: StageDefinition[],
 ): Record<string, string> {
   const indexById = new Map(orderedIds.map((id, index) => [id, index]));
   const subset = queue
@@ -466,7 +469,7 @@ function estimateQueueDates(
     .map((machine) => ({ ...machine, orderPosition: (indexById.get(machine.id) ?? 0) + 1 }));
 
   return Object.fromEntries(
-    calculateMachines(subset, settings, holidays, startDate).map((machine) => [machine.id, machine.estimatedDate]),
+    calculateMachines(subset, settings, holidays, startDate, stages).map((machine) => [machine.id, machine.estimatedDate]),
   );
 }
 
@@ -858,7 +861,13 @@ async function leaveQueue(mutate: () => Promise<void>) {
   await replanQueue({ mutate });
 }
 
-export type QueueState = { queue: MachineView[]; settings: ProductionSettings; holidays: Holiday[] };
+export type QueueState = {
+  queue: MachineView[];
+  settings: ProductionSettings;
+  holidays: Holiday[];
+  /** Pesos de etapa con que se calcula esta cola; por defecto DEFAULT_STAGES. */
+  stages?: StageDefinition[];
+};
 
 /**
  * Cálculo puro de una replanificación: Actualizada con la cola de antes,
@@ -891,8 +900,16 @@ export function planQueueReplan(input: {
         input.before.settings,
         input.before.holidays,
         input.startDate,
+        input.before.stages,
       ),
-      after: estimateQueueDates(afterQueue, orderedIds, input.after.settings, input.after.holidays, input.startDate),
+      after: estimateQueueDates(
+        afterQueue,
+        orderedIds,
+        input.after.settings,
+        input.after.holidays,
+        input.startDate,
+        input.after.stages,
+      ),
       current: currentReestimatedDates(afterQueue),
     }),
   };
@@ -928,7 +945,7 @@ export async function equipmentHasMachinesInQueue(equipmentId: string): Promise<
 }
 
 /** Cola en producción con todo lo que necesita el cálculo de fechas, en su orden actual. */
-async function loadQueueContext(supabase: ReturnType<typeof createSupabaseAdminClient>) {
+export async function loadQueueContext(supabase: ReturnType<typeof createSupabaseAdminClient>): Promise<QueueState> {
   const [settingsRow, holidays, queueResult] = await Promise.all([
     getSettings(),
     listHolidays(),
