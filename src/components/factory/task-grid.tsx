@@ -2,6 +2,8 @@
 
 import type { MouseEvent } from "react";
 import { useEffect, useState } from "react";
+import { AddMachinesButton } from "@/components/factory/add-machines-button";
+import { ManualTimeDialog } from "@/components/factory/manual-time-dialog";
 import { ReturnToWorkersBar } from "@/components/factory/return-to-workers-bar";
 import { QueryToast } from "@/components/ui/query-toast";
 import type { DispatchResult } from "@/lib/floor/client";
@@ -35,7 +37,7 @@ type ToastState = { message: string; description?: string | null } | null;
 /**
  * Renders one card per stage across one or several machines (group mode).
  * `machines.length` determines which per-card affordances apply (Reproceso and
- * "Marcar hecha sin tiempo" are single-machine-only).
+ * "Registrar tiempo" are single-machine-only).
  *
  * Cada acción se guarda en el iPad al instante (funciona sin red) y se envía
  * sola cuando hay conexión: ya no hay estados "cargando" ni esperas.
@@ -47,6 +49,7 @@ export function TaskGrid({
   othersWorking,
   pausedActivities = [],
   dispatch,
+  onMachinesAdded,
   onReturnToWorkers,
 }: {
   workerId: string;
@@ -56,9 +59,13 @@ export function TaskGrid({
   othersWorking?: Map<number, string[]>;
   pausedActivities?: TaskGridPausedActivity[];
   dispatch: (intent: FloorIntent) => DispatchResult;
+  /** Después de «Agregar máquina» en la tarjeta en curso, con todas las máquinas del cronómetro. */
+  onMachinesAdded?: (machineIds: string[]) => void;
   onReturnToWorkers: () => void;
 }) {
   const [showReturnBar, setShowReturnBar] = useState(false);
+  /** Etapa con el diálogo «Registrar tiempo» abierto. */
+  const [manualStage, setManualStage] = useState<{ id: number; name: string } | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
   const [toastKey, setToastKey] = useState(0);
 
@@ -150,9 +157,22 @@ export function TaskGrid({
     }
   }
 
-  function handleMarkDone(stageId: number, machineId: string, event: MouseEvent) {
-    event.stopPropagation();
-    run({ type: "stage.set", payload: { workerId, machineId, stageId, completion: 100 } });
+  /** «Registrar tiempo»: guarda el tiempo y marca la tarea (regla del último operario). */
+  function handleManual(minutes: number): string | null {
+    if (!manualStage) return null;
+    const result = dispatch({
+      type: "session.manual",
+      payload: { workerId, machineId: machines[0].id, stageId: manualStage.id, minutes },
+    });
+    if (!result.ok) return result.error;
+    setManualStage(null);
+    setShowReturnBar(true);
+    if (result.effects.finishedMachineIds.length > 0) {
+      notifyFinishedMachines(result.effects.finishedMachineIds.length);
+    } else {
+      notify("Tiempo registrado");
+    }
+    return null;
   }
 
   return (
@@ -225,22 +245,31 @@ export function TaskGrid({
                       <p className="xt-task-card-hint">Termina o pausa lo que tienes en curso</p>
                     ) : null}
                   </div>
-                ) : card.isCurrentSession ? (
-                  <div className="xt-task-card-actions">
-                    <button
-                      type="button"
-                      className="xt-task-card-btn xt-task-card-btn-pause"
-                      onClick={handlePause}
-                    >
-                      Pausar
-                    </button>
-                    <button
-                      type="button"
-                      className="xt-task-card-btn xt-task-card-btn-finish"
-                      onClick={handleFinish}
-                    >
-                      Terminar
-                    </button>
+                ) : card.isCurrentSession && openSession ? (
+                  <div className="xt-task-card-actions xt-task-card-actions-column">
+                    <div className="xt-task-card-actions">
+                      <button
+                        type="button"
+                        className="xt-task-card-btn xt-task-card-btn-pause"
+                        onClick={handlePause}
+                      >
+                        Pausar
+                      </button>
+                      <button
+                        type="button"
+                        className="xt-task-card-btn xt-task-card-btn-finish"
+                        onClick={handleFinish}
+                      >
+                        Terminar
+                      </button>
+                    </div>
+                    <AddMachinesButton
+                      workerId={workerId}
+                      session={openSession}
+                      dispatch={dispatch}
+                      onAdded={onMachinesAdded}
+                      className="xt-task-card-link"
+                    />
                   </div>
                 ) : card.state.allDone ? (
                   !isGroup ? (
@@ -268,10 +297,11 @@ export function TaskGrid({
                     {!isGroup ? (
                       <button
                         type="button"
-                        className="xt-task-card-mark-done"
-                        onClick={(event) => handleMarkDone(card.stageId, machines[0].id, event)}
+                        className="xt-task-card-link"
+                        disabled={hasOtherOpenSession}
+                        onClick={() => setManualStage({ id: card.stageId, name: card.name })}
                       >
-                        Marcar hecha sin tiempo
+                        Registrar tiempo
                       </button>
                     ) : null}
                   </div>
@@ -281,6 +311,15 @@ export function TaskGrid({
           );
         })}
       </div>
+
+      {manualStage && machines[0] ? (
+        <ManualTimeDialog
+          stageName={manualStage.name}
+          serialNumber={machines[0].serialNumber}
+          onSubmit={handleManual}
+          onCancel={() => setManualStage(null)}
+        />
+      ) : null}
 
       <QueryToast key={toastKey} message={toast?.message ?? null} description={toast?.description ?? null} />
 
