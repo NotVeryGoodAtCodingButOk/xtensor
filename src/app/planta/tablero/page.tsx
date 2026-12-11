@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { ConfigWarning } from "@/components/config-warning";
 import { BoardHoursCell } from "@/components/factory/board-hours-cell";
+import { KeepAwake } from "@/components/factory/keep-awake";
 import { PlantaNav } from "@/components/factory/planta-nav";
 import { PollRefresh } from "@/components/poll-refresh";
 import { Progress } from "@/components/ui/progress";
@@ -54,6 +55,7 @@ export default async function FactoryBoardPage() {
   return (
     <main className="xt-planta xt-board flex min-h-screen flex-col bg-[var(--xt-black)] text-[var(--xt-white)]">
       <PollRefresh pollMs={30_000} />
+      <KeepAwake />
 
       <header className="xt-board-header border-b border-[var(--xt-steel)] bg-[var(--xt-black)]">
         <PlantaNav active="tablero" />
