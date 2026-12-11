@@ -132,10 +132,21 @@ export async function listActivityTypeUsage(): Promise<Record<string, number>> {
 
 /**
  * Elimina la actividad de las listas sin borrar la fila: las sesiones que ya
- * la usan conservan su nombre en el historial y las estadísticas.
+ * la usan conservan su nombre en el historial y las estadísticas. No se puede
+ * si un operario tiene un cronómetro abierto en ella.
  */
-export async function deleteActivityType(id: string): Promise<void> {
+export async function deleteActivityType(id: string): Promise<"deleted" | "in-progress"> {
   const supabase = createSupabaseAdminClient();
+  const { count, error: openError } = await supabase
+    .from("work_sessions")
+    .select("id, work_session_activity_types!inner(activity_type_id)", { count: "exact", head: true })
+    .eq("work_session_activity_types.activity_type_id", id)
+    .is("ended_at", null);
+  if (openError) {
+    throw new Error(`No se pudo eliminar la actividad: ${openError.message}`);
+  }
+  if (count) return "in-progress";
+
   const { error } = await supabase
     .from("activity_types")
     .update({ deleted_at: new Date().toISOString(), is_active: false })
@@ -144,6 +155,7 @@ export async function deleteActivityType(id: string): Promise<void> {
   if (error) {
     throw new Error(`No se pudo eliminar la actividad: ${error.message}`);
   }
+  return "deleted";
 }
 
 function normalizeName(value: string): string {

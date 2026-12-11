@@ -54,6 +54,11 @@ function buildAdminToast(toastCode: string | null, count: number) {
         message: "Actividad eliminada",
         description: "Sus horas siguen en el historial.",
       };
+    case "actividad-en-curso":
+      return {
+        message: "No se eliminó la actividad",
+        description: "Hay un operario trabajando en esta actividad. Termina su cronómetro antes de eliminarla.",
+      };
     case "actividad-error":
       return { message: "No se pudo eliminar la actividad" };
     default:

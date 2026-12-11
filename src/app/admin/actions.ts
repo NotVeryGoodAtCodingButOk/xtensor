@@ -408,7 +408,7 @@ export async function updateActivityTypeAction(formData: FormData) {
 /**
  * Elimina una actividad del catálogo (soft delete: sus horas quedan en el
  * historial). Nunca lanza: el resultado vuelve como ?toast=
- * (actividad-eliminada | actividad-error).
+ * (actividad-eliminada | actividad-en-curso | actividad-error).
  */
 export async function deleteActivityTypeAction(formData: FormData) {
   await requireAdmin();
@@ -417,8 +417,8 @@ export async function deleteActivityTypeAction(formData: FormData) {
 
   if (id) {
     try {
-      await deleteActivityType(id);
-      toast = "actividad-eliminada";
+      const outcome = await deleteActivityType(id);
+      toast = outcome === "in-progress" ? "actividad-en-curso" : "actividad-eliminada";
     } catch (error) {
       console.error("No se pudo eliminar la actividad", error);
     }
