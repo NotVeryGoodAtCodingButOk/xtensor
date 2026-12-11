@@ -354,6 +354,30 @@ describe("summarizeLabor", () => {
     expect(machine?.deviationPct).toBeCloseTo(-100, 6);
   });
 
+  it("counts a stage session without machines for the worker and the stage, not for any machine", () => {
+    // Extras «Prearmado»/«Torno» migrados a etapa (0043): no tienen máquina.
+    const summary = summarizeLabor({
+      sessions: [otherSession({ kind: "stage", stageId: 4 })],
+      workers,
+      machines,
+      stages,
+      activityTypes,
+      shift,
+      holidays: noHolidays,
+      range: { startIso: "2026-06-01T00:00:00-05:00", endIso: "2026-06-02T00:00:00-05:00" },
+      now: "2026-06-01T12:00:00-05:00",
+      hourlyCostFallback: 20_000,
+      estimateHours: () => 1,
+    });
+
+    expect(summary.totals.registeredMinutes).toBe(105);
+    expect(summary.totals.machineMinutes).toBe(105);
+    expect(summary.totals.otherMinutes).toBe(0);
+    expect(summary.stageMinutesWithoutMachine).toEqual({ 4: 105 });
+    expect(summary.byMachine.every((machine) => machine.totalMinutes === 0)).toBe(true);
+    expect(summary.byActivityType).toHaveLength(0);
+  });
+
   it("buckets sessions registered before the catálogo as Sin clasificar", () => {
     const summary = summarizeLabor({
       sessions: [otherSession({ activityTypeIds: [], note: "Reunión" })],

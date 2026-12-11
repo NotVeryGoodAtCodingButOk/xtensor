@@ -370,6 +370,12 @@ export type LaborSummary = {
   byWorkerMachine: LaborByWorkerMachine[];
   byActivityType: LaborByActivityType[];
   byWorkerActivityType: LaborByWorkerActivityType[];
+  /**
+   * Minutos de etapa sin máquina, por etapa: los extras «Prearmado» y «Torno»
+   * migrados a Material y Torno (0043). Cuentan para el operario y la etapa,
+   * no para ninguna máquina.
+   */
+  stageMinutesWithoutMachine: Record<number, number>;
   sessions: LaborSessionDetail[];
   dataQuality: {
     openSessionsStartedBeforeToday: Array<{ sessionId: string; workerId: string; fullName: string; startedAt: string }>;
@@ -440,6 +446,7 @@ export function summarizeLabor(input: SummarizeLaborInput): LaborSummary {
   const byWorkerMachineMap = new Map<string, LaborByWorkerMachine>();
   const byActivityTypeMap = new Map<string, LaborByActivityType & { workerIds: Set<string> }>();
   const byWorkerActivityTypeMap = new Map<string, LaborByWorkerActivityType>();
+  const stageMinutesWithoutMachine: Record<number, number> = {};
   const sessionDetails: LaborSessionDetail[] = [];
 
   for (const session of input.sessions) {
@@ -553,7 +560,7 @@ export function summarizeLabor(input: SummarizeLaborInput): LaborSummary {
     }
 
     // kind === "stage"
-    if (session.stageId === null || session.machineIds.length === 0) {
+    if (session.stageId === null) {
       // Defensive: DB constraints should prevent this, but don't crash a
       // dashboard over one malformed session.
       continue;
@@ -563,6 +570,11 @@ export function summarizeLabor(input: SummarizeLaborInput): LaborSummary {
       workerEntry.reprocessMinutes += sessionMinutes;
     } else {
       workerEntry.machineMinutes += sessionMinutes;
+    }
+
+    if (session.machineIds.length === 0) {
+      addTo(stageMinutesWithoutMachine, session.stageId, sessionMinutes);
+      continue;
     }
 
     const perMachineMinutes = splitEqually(sessionMinutes, session.machineIds);
@@ -653,6 +665,7 @@ export function summarizeLabor(input: SummarizeLaborInput): LaborSummary {
       .map(({ workerIds, ...entry }) => ({ ...entry, workerCount: workerIds.size }))
       .sort((a, b) => b.minutes - a.minutes),
     byWorkerActivityType: [...byWorkerActivityTypeMap.values()],
+    stageMinutesWithoutMachine,
     sessions: [...sessionDetails].sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()),
     dataQuality: {
       openSessionsStartedBeforeToday,
