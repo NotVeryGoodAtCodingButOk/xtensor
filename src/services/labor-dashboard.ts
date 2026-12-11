@@ -17,6 +17,7 @@ import {
 } from "@/services/labor-time";
 import { toLaborFactorOrNull } from "@/services/machines";
 import { getSettings, mapSettings } from "@/services/settings";
+import { listActiveShiftExtensions } from "@/services/shift-extensions";
 import type { ProductionSettings } from "@/services/calculations";
 import { listDoneMarksWithoutSession, listSessionsOverlapping } from "@/services/work-sessions";
 import type { Database } from "@/types/database";
@@ -160,17 +161,19 @@ export async function getLaborDashboard(
   range: LaborRange,
   options?: { granularity?: LaborGranularity; workerId?: string },
 ): Promise<LaborDashboard> {
-  const [sessions, doneMarksWithoutSession, settingsRow, holidays, workerRows, activityTypeRows] = await Promise.all([
-    listSessionsOverlapping(range.startIso, range.endIso),
-    listDoneMarksWithoutSession(range.startIso, range.endIso),
-    getSettings(),
-    listHolidays(),
-    listWorkers(false, true),
-    listActivityTypes(),
-  ]);
+  const [sessions, doneMarksWithoutSession, settingsRow, holidays, workerRows, activityTypeRows, extensions] =
+    await Promise.all([
+      listSessionsOverlapping(range.startIso, range.endIso),
+      listDoneMarksWithoutSession(range.startIso, range.endIso),
+      getSettings(),
+      listHolidays(),
+      listWorkers(false, true),
+      listActivityTypes(),
+      listActiveShiftExtensions(),
+    ]);
 
   const settings = mapSettings(settingsRow);
-  const shift = shiftFromSettings(settings);
+  const shift = shiftFromSettings(settings, extensions);
   const stages: LaborStageInput[] = DEFAULT_STAGES.map((stage) => ({ id: stage.id, name: stage.name }));
   const activityTypes: LaborActivityTypeInput[] = activityTypeRows.map((type) => ({ id: type.id, name: type.name }));
 

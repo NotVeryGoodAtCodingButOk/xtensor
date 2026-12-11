@@ -25,6 +25,7 @@ import {
 } from "@/services/labor-time";
 import { toLaborFactorOrNull } from "@/services/machines";
 import { getSettings, mapSettings } from "@/services/settings";
+import { listActiveShiftExtensions } from "@/services/shift-extensions";
 import { getFirstSessionStartedAt, listSessionsForMachines } from "@/services/work-sessions";
 import type { Database, MachineStatus } from "@/types/database";
 import type { CalculatedMachineView } from "@/types/domain";
@@ -512,7 +513,8 @@ export function buildMachineLaborDetail(input: {
     if (session.kind === "stage" && session.stageId === null) continue;
 
     const minutes =
-      workedMinutes(session.startedAt, session.endedAt ?? nowIso, input.shift, input.holidays) / session.machineIds.length;
+      workedMinutes(session.startedAt, session.endedAt ?? nowIso, input.shift, input.holidays, session.workerId) /
+      session.machineIds.length;
     if (minutes <= 0) continue;
 
     const label =
@@ -579,16 +581,17 @@ type ReportMachineRow = Pick<
   machine_stages: Array<{ stage_id: number; completion: number }>;
 };
 
-/** Configuración, festivos y operarios; los que ya vengan en `known` no se vuelven a pedir. */
+/** Configuración, festivos, extensiones de jornada y operarios; los que ya vengan en `known` no se vuelven a pedir. */
 async function loadLaborContext(known: { settings?: ProductionSettings; holidays?: HolidaySet } = {}): Promise<LaborContext> {
-  const [settings, holidays, workerRows] = await Promise.all([
+  const [settings, holidays, workerRows, extensions] = await Promise.all([
     known.settings ?? getSettings().then(mapSettings),
     known.holidays ?? listHolidays(),
     listWorkers(false, true),
+    listActiveShiftExtensions(),
   ]);
   return {
     settings,
-    shift: shiftFromSettings(settings),
+    shift: shiftFromSettings(settings, extensions),
     holidays,
     workers: workerRows.map((worker) => ({
       id: worker.id,
