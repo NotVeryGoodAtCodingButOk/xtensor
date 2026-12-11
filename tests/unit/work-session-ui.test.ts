@@ -6,7 +6,6 @@ import {
   formatMachineList,
   isStartedBeforeToday,
   sameMachineSet,
-  totalElapsedMs,
 } from "@/lib/work-session-ui";
 
 describe("sameMachineSet", () => {
@@ -68,31 +67,6 @@ describe("formatMachineList", () => {
 
   it("respects a custom max", () => {
     expect(formatMachineList([1, 2, 3], 1)).toBe("#1 (+2)");
-  });
-});
-
-describe("totalElapsedMs", () => {
-  const now = new Date("2026-09-16T10:00:00Z").getTime();
-
-  it("counts only the running segment when nothing was logged before", () => {
-    expect(totalElapsedMs(0, "2026-09-16T09:30:00Z", now)).toBe(30 * 60_000);
-  });
-
-  it("adds the time logged before the last pause", () => {
-    // 45 min logged earlier + 30 min since reanudar.
-    expect(totalElapsedMs(45 * 60_000, "2026-09-16T09:30:00Z", now)).toBe(75 * 60_000);
-  });
-
-  it("keeps the accumulated time when the clock is behind the start", () => {
-    expect(totalElapsedMs(45 * 60_000, "2026-09-16T10:30:00Z", now)).toBe(45 * 60_000);
-  });
-
-  it("ignores a malformed start", () => {
-    expect(totalElapsedMs(45 * 60_000, "not-a-date", now)).toBe(45 * 60_000);
-  });
-
-  it("ignores a negative accumulated total", () => {
-    expect(totalElapsedMs(-1000, "2026-09-16T09:30:00Z", now)).toBe(30 * 60_000);
   });
 });
 

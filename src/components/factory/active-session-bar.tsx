@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import type { DispatchResult } from "@/lib/floor/client";
 import type { FloorIntent } from "@/lib/floor/commands";
+import { liveTimerAt } from "@/lib/floor/timer";
 import type { FloorSessionView } from "@/lib/floor/views";
-import { formatElapsedTime, formatMachineList, isStartedBeforeToday, totalElapsedMs } from "@/lib/work-session-ui";
+import { formatElapsedTime, formatMachineList, isStartedBeforeToday } from "@/lib/work-session-ui";
 
 /**
  * Sticky bar shown on the machine list, detail and group views whenever the
@@ -32,7 +33,17 @@ export function ActiveSessionBar({
   }, []);
 
   const startedAt = new Date(session.startedAt);
-  const elapsed = formatElapsedTime(totalElapsedMs(session.accumulatedMs, session.startedAt, now));
+  // Solo cuenta la jornada (igual que los reportes): quieto en pausas y fuera de turno.
+  const timer = liveTimerAt(
+    {
+      workerId: session.workerId,
+      accumulatedMs: session.accumulatedMs,
+      startedAtMs: startedAt.getTime(),
+      calendar: session.calendar,
+    },
+    now,
+  );
+  const elapsed = formatElapsedTime(timer.elapsedMs);
   const activityLabel =
     session.kind === "stage"
       ? (session.stageName ?? "Etapa")
@@ -57,6 +68,7 @@ export function ActiveSessionBar({
       <div className="xt-active-bar-row">
         <p className="xt-active-bar-text">
           <span className="xt-eyebrow xt-eyebrow-light">En curso</span> · {label}
+          {timer.frozenLabel ? <span className="xt-active-bar-frozen"> · {timer.frozenLabel}</span> : null}
         </p>
         <div className="xt-active-bar-actions">
           {session.kind === "stage" ? (

@@ -8,6 +8,7 @@
  */
 import { classifyStageRevert } from "@/services/stage-revert";
 import type { FloorCommand, FloorCommandOf } from "@/lib/floor/commands";
+import { closedWorkedMs, toTimeCalendar, type FloorTimeCalendar } from "@/lib/floor/timer";
 import type {
   FloorActivity,
   FloorActivityMachine,
@@ -32,6 +33,8 @@ export type FloorState = {
   activityTypes: FloorActivityType[];
   activities: FloorActivity[];
   previoRows: FloorPrevioRow[];
+  /** Jornada para los cronómetros; null con un snapshot v1 (cuentan reloj corrido). */
+  timeCalendar: FloorTimeCalendar | null;
 };
 
 export type FloorEffects = {
@@ -80,6 +83,7 @@ export function stateFromSnapshot(snapshot: FloorSnapshot, clockOffsetMs = 0): F
       })),
     })),
     previoRows: snapshot.previoRows,
+    timeCalendar: toTimeCalendar(snapshot.calendar, clockOffsetMs),
   };
 }
 
@@ -141,15 +145,12 @@ export function otherActiveOnStage(
   );
 }
 
-/** Tiempo de los tramos ya cerrados. */
-export function closedSegmentsMs(activity: FloorActivity): number {
-  let total = 0;
-  for (const segment of activity.segments) {
-    if (segment.endedAt !== null && segment.endedAt > segment.startedAt) {
-      total += segment.endedAt - segment.startedAt;
-    }
-  }
-  return total;
+/**
+ * Tiempo de los tramos ya cerrados. Con la jornada, solo lo que cae dentro de
+ * ella (igual que los reportes); sin ella, reloj corrido.
+ */
+export function closedSegmentsMs(activity: FloorActivity, calendar: FloorTimeCalendar | null = null): number {
+  return closedWorkedMs(activity, calendar);
 }
 
 /** Todos los tramos cerrados, ninguno terminado, y el último cerrado con Pausar. */

@@ -12,6 +12,7 @@ import {
   stageName,
   type FloorState,
 } from "@/lib/floor/state";
+import type { FloorTimeCalendar } from "@/lib/floor/timer";
 import type { FloorActivity } from "@/lib/floor/types";
 
 export type FloorSessionMachine = { id: string; serialNumber: number };
@@ -29,9 +30,12 @@ export type FloorSessionView = {
   isReprocess: boolean;
   /** ISO del inicio del tramo abierto (reloj del iPad). */
   startedAt: string;
-  /** Tiempo de los tramos anteriores (antes de pausar). */
+  /** Tiempo efectivo de los tramos anteriores (antes de pausar), recortado a la jornada. */
   accumulatedMs: number;
   machines: FloorSessionMachine[];
+  workerId: string;
+  /** Jornada para que el cronómetro se congele en pausas y fuera de turno (null = reloj corrido). */
+  calendar: FloorTimeCalendar | null;
 };
 
 export type FloorPausedView = {
@@ -59,8 +63,10 @@ export function openSessionView(state: FloorState, workerId: string): FloorSessi
     note: activity.note,
     isReprocess: activity.isReprocess,
     startedAt: new Date(open.startedAt).toISOString(),
-    accumulatedMs: closedSegmentsMs(activity),
+    accumulatedMs: closedSegmentsMs(activity, state.timeCalendar),
     machines: sessionMachines(activity),
+    workerId: activity.workerId,
+    calendar: state.timeCalendar,
   };
 }
 
@@ -69,7 +75,7 @@ export function pausedViews(state: FloorState, workerId: string): FloorPausedVie
     activityId: activity.activityId,
     stageId: activity.stageId as number,
     stageName: stageName(state, activity.stageId),
-    accumulatedMs: closedSegmentsMs(activity),
+    accumulatedMs: closedSegmentsMs(activity, state.timeCalendar),
     machines: sessionMachines(activity),
   }));
 }

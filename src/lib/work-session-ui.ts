@@ -30,17 +30,6 @@ export function formatElapsedTime(elapsedMs: number): string {
   return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 }
 
-/**
- * Elapsed time to show for a running activity: what earlier segments already
- * logged (before it was paused) plus the segment running right now.
- */
-export function totalElapsedMs(accumulatedMs: number, startedAtIso: string, nowMs: number): number {
-  const startedMs = new Date(startedAtIso).getTime();
-  const current = Number.isNaN(startedMs) ? 0 : nowMs - startedMs;
-  const accumulated = Number.isFinite(accumulatedMs) ? Math.max(0, accumulatedMs) : 0;
-  return accumulated + Math.max(0, current);
-}
-
 /** "#12, #34 (+2)" — compact serial-number list for the active-session bar. */
 export function formatMachineList(serialNumbers: number[], maxShown = 2): string {
   if (serialNumbers.length === 0) {

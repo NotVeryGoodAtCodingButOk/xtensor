@@ -1,20 +1,26 @@
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import {
+  addDaysToDateKey,
+  bogotaDateKey,
+  effectiveWorkedMsByDay,
+  weekdayOfDateKey,
+  workIntervalsOfDay,
+  type ShiftCalendar,
+  type ShiftExtension,
+} from "@/lib/shift-time";
 import type { ProductionSettings, ShiftBreak } from "@/services/calculations";
 import type { Holiday } from "@/services/schedule";
 import type { LaborGranularity, LaborPeriodRow } from "@/types/labor-report";
 
 // Pure module: no Supabase import, so it (and its tests) never touch the
-// admin client or environment. Kept separate from statistics.ts, which
-// already carries the same timezone constant but also imports Supabase.
-const FACTORY_TIME_ZONE = "America/Bogota";
+// admin client or environment. The shift math itself (Bogotá time, breaks,
+// holidays, "Alargar jornada") lives in src/lib/shift-time.ts, shared with the
+// iPad timers so the screen and these reports always agree.
 
-export type FactoryShift = {
-  start: string; // "HH:mm"
-  endByWeekday: Record<number, string | null>; // 0=Sun..6=Sat, null = day off
-  breaks: ShiftBreak[];
-};
+/** Jornada semanal + extensiones vigentes ("Alargar jornada"). */
+export type FactoryShift = ShiftCalendar;
+export type { ShiftExtension };
 
 export type HolidaySet = Holiday[] | Set<string>;
 
@@ -25,6 +31,7 @@ export type HolidaySet = Holiday[] | Set<string>;
  */
 export function shiftFromSettings(
   settings: Pick<ProductionSettings, "shiftStart" | "shiftEndMonThu" | "shiftEndFri" | "shiftEndSat" | "shiftBreaks">,
+  extensions: ShiftExtension[] = [],
 ): FactoryShift {
   return {
     start: settings.shiftStart,
@@ -38,6 +45,7 @@ export function shiftFromSettings(
       6: settings.shiftEndSat,
     },
     breaks: settings.shiftBreaks,
+    extensions,
   };
 }
 
@@ -79,11 +87,18 @@ export function sanitizeShiftBreaks(value: unknown): ShiftBreak[] {
 
 /**
  * Minutes of real labor time inside [startIso, endIso), clipped to the
- * factory shift window each Bogota-local calendar day, minus breaks and
- * holidays/days off. Keeps fractional minutes — round only for display.
+ * factory shift window each Bogota-local calendar day (extended by that
+ * worker's "Alargar jornada", if any), minus breaks and holidays/days off.
+ * Keeps fractional minutes — round only for display.
  */
-export function workedMinutes(startIso: string, endIso: string, shift: FactoryShift, holidays: HolidaySet): number {
-  const byDay = workedMinutesByDay(startIso, endIso, shift, holidays);
+export function workedMinutes(
+  startIso: string,
+  endIso: string,
+  shift: FactoryShift,
+  holidays: HolidaySet,
+  workerId: string | null = null,
+): number {
+  const byDay = workedMinutesByDay(startIso, endIso, shift, holidays, workerId);
   let total = 0;
   for (const minutes of byDay.values()) total += minutes;
   return total;
@@ -99,47 +114,36 @@ export function workedMinutesByDay(
   endIso: string,
   shift: FactoryShift,
   holidays: HolidaySet,
+  workerId: string | null = null,
 ): Map<string, number> {
   const result = new Map<string, number>();
-  const start = new Date(startIso);
-  const end = new Date(endIso);
-
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end.getTime() <= start.getTime()) {
-    return result;
-  }
-
-  const holidaySet = toHolidaySet(holidays);
-  let dateKey = toFactoryDateKey(start);
-  const endDateKey = toFactoryDateKey(end);
-
-  while (dateKey <= endDateKey) {
-    const minutes = dayIntersectionMinutes(dateKey, shift, holidaySet, start, end);
-    if (minutes > 0) {
-      result.set(dateKey, minutes);
-    }
-    dateKey = addDaysToDateKey(dateKey, 1);
-  }
-
+  const byDayMs = effectiveWorkedMsByDay(
+    new Date(startIso).getTime(),
+    new Date(endIso).getTime(),
+    shift,
+    toHolidaySet(holidays),
+    workerId,
+  );
+  for (const [dateKey, ms] of byDayMs) result.set(dateKey, ms / 60_000);
   return result;
 }
 
 /**
  * Total minutes available in the factory shift on a given Bogota-local date
- * (0 on holidays/days off), net of breaks.
+ * (0 on holidays/days off), net of breaks. With `workerId`, includes that
+ * worker's "Alargar jornada" (their own, or the plant-wide one).
  */
-export function availableShiftMinutes(dateYmd: string, shift: FactoryShift, holidays: HolidaySet): number {
-  const holidaySet = toHolidaySet(holidays);
-  if (holidaySet.has(dateYmd)) return 0;
-
-  const endTime = shift.endByWeekday[getDateKeyWeekday(dateYmd)];
-  if (!endTime) return 0;
-
-  const dayStart = localDateTimeToUtc(dateYmd, shift.start);
-  const dayEnd = localDateTimeToUtc(dateYmd, endTime);
-  if (dayEnd <= dayStart) return 0;
-
-  const workIntervals = subtractBreaks(dayStart, dayEnd, shift.breaks, dateYmd);
-  return sumIntervalMinutes(workIntervals);
+export function availableShiftMinutes(
+  dateYmd: string,
+  shift: FactoryShift,
+  holidays: HolidaySet,
+  workerId: string | null = null,
+): number {
+  let minutes = 0;
+  for (const [start, end] of workIntervalsOfDay(dateYmd, shift, toHolidaySet(holidays), workerId)) {
+    minutes += (end - start) / 60_000;
+  }
+  return minutes;
 }
 
 /**
@@ -561,7 +565,7 @@ export function summarizeLabor(input: SummarizeLaborInput): LaborSummary {
   for (const entry of byWorker.values()) {
     let availableMinutes = 0;
     for (const day of entry.daySet) {
-      availableMinutes += availableShiftMinutes(day, input.shift, input.holidays);
+      availableMinutes += availableShiftMinutes(day, input.shift, input.holidays, entry.workerId);
     }
     entry.daysWithRecords = entry.daySet.size;
     entry.availableMinutes = availableMinutes;
@@ -896,8 +900,9 @@ export function summarizeLaborByPeriod(
 
   for (const [workerDayKey, registered] of registeredByWorkerDay) {
     if (registered <= 0) continue;
-    const dateKey = workerDayKey.slice(workerDayKey.lastIndexOf("|") + 1);
-    const available = availableShiftMinutes(dateKey, input.shift, input.holidays);
+    const separator = workerDayKey.lastIndexOf("|");
+    const dateKey = workerDayKey.slice(separator + 1);
+    const available = availableShiftMinutes(dateKey, input.shift, input.holidays, workerDayKey.slice(0, separator));
     const row = rowFor(dateKey);
     row.availableMinutes += available;
     row.unregisteredMinutes += Math.max(0, available - registered);
@@ -915,7 +920,7 @@ export function summarizeLaborByPeriod(
 
 function periodOf(dateKey: string, granularity: LaborGranularity): { periodKey: string; startDate: string } {
   if (granularity === "semana") {
-    const weekday = getDateKeyWeekday(dateKey); // 0=Sun..6=Sat
+    const weekday = weekdayOfDateKey(dateKey); // 0=Sun..6=Sat
     const monday = addDaysToDateKey(dateKey, -(weekday === 0 ? 6 : weekday - 1));
     return { periodKey: monday, startDate: monday };
   }
@@ -974,7 +979,7 @@ function allocateSession(
     return null;
   }
 
-  const minutesByDay = workedMinutesByDay(effectiveStart, effectiveEnd, context.shift, context.holidays);
+  const minutesByDay = workedMinutesByDay(effectiveStart, effectiveEnd, context.shift, context.holidays, session.workerId);
   const minutes = sumMapValues(minutesByDay);
   if (minutes <= 0) {
     return null;
@@ -992,85 +997,6 @@ function addTo<K extends string | number>(record: Record<K, number>, key: K, val
   record[key] = (record[key] ?? 0) + value;
 }
 
-function dayIntersectionMinutes(
-  dateKey: string,
-  shift: FactoryShift,
-  holidaySet: Set<string>,
-  rangeStart: Date,
-  rangeEnd: Date,
-): number {
-  if (holidaySet.has(dateKey)) return 0;
-
-  const endTime = shift.endByWeekday[getDateKeyWeekday(dateKey)];
-  if (!endTime) return 0;
-
-  const dayStart = localDateTimeToUtc(dateKey, shift.start);
-  const dayEnd = localDateTimeToUtc(dateKey, endTime);
-  if (dayEnd <= dayStart) return 0;
-
-  const workIntervals = subtractBreaks(dayStart, dayEnd, shift.breaks, dateKey);
-
-  let minutes = 0;
-  for (const [intervalStart, intervalEnd] of workIntervals) {
-    const overlapStart = Math.max(intervalStart.getTime(), rangeStart.getTime());
-    const overlapEnd = Math.min(intervalEnd.getTime(), rangeEnd.getTime());
-    if (overlapEnd > overlapStart) {
-      minutes += (overlapEnd - overlapStart) / 60_000;
-    }
-  }
-  return minutes;
-}
-
-function subtractBreaks(dayStart: Date, dayEnd: Date, breaks: ShiftBreak[], dateKey: string): Array<[Date, Date]> {
-  const breakIntervals = breaks
-    .map((shiftBreak): [Date, Date] => {
-      const breakStart = localDateTimeToUtc(dateKey, shiftBreak.start);
-      const breakEnd = new Date(breakStart.getTime() + shiftBreak.minutes * 60_000);
-      return [breakStart, breakEnd];
-    })
-    .filter(([breakStart, breakEnd]) => breakEnd > dayStart && breakStart < dayEnd)
-    .map(([breakStart, breakEnd]): [Date, Date] => [
-      new Date(Math.max(breakStart.getTime(), dayStart.getTime())),
-      new Date(Math.min(breakEnd.getTime(), dayEnd.getTime())),
-    ])
-    .sort((a, b) => a[0].getTime() - b[0].getTime());
-
-  const merged: Array<[Date, Date]> = [];
-  for (const interval of breakIntervals) {
-    const last = merged[merged.length - 1];
-    if (last && interval[0].getTime() <= last[1].getTime()) {
-      if (interval[1].getTime() > last[1].getTime()) {
-        last[1] = interval[1];
-      }
-    } else {
-      merged.push(interval);
-    }
-  }
-
-  const result: Array<[Date, Date]> = [];
-  let cursor = dayStart;
-  for (const [breakStart, breakEnd] of merged) {
-    if (breakStart.getTime() > cursor.getTime()) {
-      result.push([cursor, breakStart]);
-    }
-    if (breakEnd.getTime() > cursor.getTime()) {
-      cursor = breakEnd;
-    }
-  }
-  if (cursor.getTime() < dayEnd.getTime()) {
-    result.push([cursor, dayEnd]);
-  }
-  return result;
-}
-
-function sumIntervalMinutes(intervals: Array<[Date, Date]>) {
-  let minutes = 0;
-  for (const [start, end] of intervals) {
-    minutes += (end.getTime() - start.getTime()) / 60_000;
-  }
-  return minutes;
-}
-
 function sumMapValues(map: Map<string, number>) {
   let total = 0;
   for (const value of map.values()) total += value;
@@ -1081,23 +1007,8 @@ function toHolidaySet(holidays: HolidaySet): Set<string> {
   return holidays instanceof Set ? holidays : new Set(holidays.map((holiday) => holiday.date));
 }
 
-function localDateTimeToUtc(dateKey: string, hhmm: string): Date {
-  return fromZonedTime(`${dateKey}T${hhmm}:00`, FACTORY_TIME_ZONE);
-}
-
 function toFactoryDateKey(date: string | Date): string {
-  return formatInTimeZone(date, FACTORY_TIME_ZONE, "yyyy-MM-dd");
-}
-
-function addDaysToDateKey(dateKey: string, days: number): string {
-  const [year, month, day] = dateKey.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day + days));
-  return [date.getUTCFullYear(), pad2(date.getUTCMonth() + 1), pad2(date.getUTCDate())].join("-");
-}
-
-function getDateKeyWeekday(dateKey: string): number {
-  const [year, month, day] = dateKey.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return bogotaDateKey(new Date(date).getTime());
 }
 
 function maxIso(a: string, b: string): string {

@@ -1,17 +1,26 @@
 import type { Metadata } from "next";
 import { AdminShell } from "@/components/app-shell";
+import { ShiftExtensionCard, type ShiftExtensionCardProps } from "@/components/admin/shift-extension-card";
 import { WorkersManager } from "@/components/admin/workers-manager";
 
 export const metadata: Metadata = { title: "Operarios XTENSOR" };
 import { ConfigWarning } from "@/components/config-warning";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { hasSupabaseConfig } from "@/lib/env";
-import { listWorkers } from "@/services/catalog";
+import { listHolidays, listWorkers } from "@/services/catalog";
 import { requireAdminPage } from "@/lib/admin-auth";
+import { bogotaDateKey, maxExtensionMinutes, shiftWindowOfDay, weekdayOfDateKey } from "@/lib/shift-time";
+import { shiftFromSettings } from "@/services/labor-time";
+import { getSettings, mapSettings } from "@/services/settings";
+import { listShiftExtensionsForDate } from "@/services/shift-extensions";
 
-export default async function WorkersPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function WorkersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; jornada?: string }>;
+}) {
   await requireAdminPage();
-  const { error } = await searchParams;
+  const { error, jornada } = await searchParams;
   if (!hasSupabaseConfig()) {
     return (
       <AdminShell>
@@ -20,10 +29,48 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const workers = await listWorkers();
+  const today = bogotaDateKey(Date.now());
+  const [workers, settingsRow, holidays, extensions] = await Promise.all([
+    listWorkers(),
+    getSettings(),
+    listHolidays(),
+    listShiftExtensionsForDate(today),
+  ]);
+  const settings = mapSettings(settingsRow);
+  const holidaySet = new Set(holidays.map((holiday) => holiday.date));
+  const shift = shiftFromSettings(settings);
+  const window = shiftWindowOfDay(today, shift, holidaySet, null);
+  const endTime = shift.endByWeekday[weekdayOfDateKey(today)];
+
+  // Vigentes de hoy: la última de cada alcance (hay una sola por el índice único).
+  const plantRow = extensions.filter((row) => row.workerId === null).at(-1) ?? null;
+  const ownByWorker = new Map(extensions.filter((row) => row.workerId !== null).map((row) => [row.workerId, row]));
+
+  const extensionCard: ShiftExtensionCardProps = {
+    todayLabel: new Intl.DateTimeFormat("es-CO", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: "America/Bogota",
+    }).format(new Date()),
+    shift: window && endTime ? { start: settings.shiftStart, end: endTime } : null,
+    noShiftReason: holidaySet.has(today) ? "hoy es festivo, no hay jornada" : "hoy no hay jornada",
+    plant: plantRow ? { id: plantRow.id, minutes: plantRow.extraMinutes } : null,
+    workers: workers
+      .filter((worker) => worker.is_active)
+      .map((worker) => {
+        const own = ownByWorker.get(worker.id);
+        return { id: worker.id, name: worker.full_name, own: own ? { id: own.id, minutes: own.extraMinutes } : null };
+      }),
+    maxMinutes: maxExtensionMinutes(today, shift, holidaySet) ?? 0,
+    error: jornada ?? null,
+  };
 
   return (
     <AdminShell>
+      <div className="mb-4">
+        <ShiftExtensionCard {...extensionCard} />
+      </div>
       <Card>
         <CardHeader>
           <CardTitle>Operarios</CardTitle>

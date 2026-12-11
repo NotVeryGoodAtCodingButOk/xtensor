@@ -246,6 +246,29 @@ export type Database = {
         };
         Relationships: [];
       };
+      shift_extensions: {
+        Row: {
+          id: string;
+          work_date: string;
+          worker_id: string | null;
+          extra_minutes: number;
+          created_at: string;
+          cancelled_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          work_date: string;
+          worker_id?: string | null;
+          extra_minutes: number;
+          created_at?: string;
+          cancelled_at?: string | null;
+        };
+        Update: {
+          extra_minutes?: number;
+          cancelled_at?: string | null;
+        };
+        Relationships: [];
+      };
       machine_stages: {
         Row: {
           id: string;
