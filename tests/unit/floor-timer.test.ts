@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { closedSegmentsMs, stateFromSnapshot } from "@/lib/floor/state";
+import type { FloorCommand, FloorIntent } from "@/lib/floor/commands";
+import { applyCommand, closedSegmentsMs, stateFromSnapshot } from "@/lib/floor/state";
 import { liveTimerAt } from "@/lib/floor/timer";
 import type { FloorActivity, FloorSnapshot } from "@/lib/floor/types";
 import { openSessionView, pausedViews, type FloorSessionView } from "@/lib/floor/views";
@@ -254,3 +255,59 @@ describe("iPad timer == report minutes for the same session", () => {
     });
   }
 });
+
+describe("iPad timer == reports across «Agregar máquina» (D5)", () => {
+  it("the split segment keeps counting the same total, and the reports put the time before the add on the first machine", () => {
+    // Inicia 08:00 en m1, agrega m2 a las 10:00 (después de la pausa de 09:00), mira a las 11:00.
+    let state = stateFromSnapshot(snapshot([]));
+    state = applyOrThrow(state, { type: "session.start_stage", payload: { workerId: "w1", sessionId: "s1", activityId: "a1", stageId: 1, machineIds: ["m1"] } }, at("2026-12-10T08:00"));
+    state = { ...state, machines: { ...state.machines, m2: { ...state.machines.m1, id: "m2", serial: 102 } } };
+    const before = timerOf(openSessionView(state, "w1")!, at("2026-12-10T10:00"));
+    state = applyOrThrow(state, { type: "session.add_machines", payload: { workerId: "w1", sessionId: "s2", activityId: "a1", machineIds: ["m2"] } }, at("2026-12-10T10:00"));
+    const view = openSessionView(state, "w1")!;
+    expect(view.machines.map((machine) => machine.id)).toEqual(["m1", "m2"]);
+    // Justo después del toque el cronómetro no salta: 105 min (2 h menos la pausa de 15).
+    expect(timerOf(view, at("2026-12-10T10:00")).elapsedMs).toBe(before.elapsedMs);
+    expect(before.elapsedMs).toBe(105 * MIN);
+    expect(timerOf(view, at("2026-12-10T11:00")).elapsedMs).toBe(165 * MIN);
+
+    const activityNow = state.activities[0];
+    const sessions: LaborSessionInput[] = activityNow.segments.map((segment, index) => ({
+      id: segment.id,
+      workerId: "w1",
+      kind: "stage",
+      stageId: 1,
+      activityTypeIds: [],
+      note: null,
+      isReprocess: false,
+      startedAt: new Date(segment.startedAt).toISOString(),
+      endedAt: segment.endedAt === null ? null : new Date(segment.endedAt).toISOString(),
+      endReason: segment.endReason,
+      machineIds: index === 0 ? ["m1"] : ["m1", "m2"],
+    }));
+    const summary = summarizeLabor({
+      sessions,
+      workers: [{ id: "w1", fullName: "Ana", hourlyCostCop: 10_000 }],
+      machines: [
+        { id: "m1", serialNumber: 101, label: "Máquina", salePriceCop: 1 },
+        { id: "m2", serialNumber: 102, label: "Máquina", salePriceCop: 1 },
+      ],
+      stages: [{ id: 1, name: "Armar" }],
+      shift: shiftFromSettings(settings),
+      holidays: HOLIDAYS.map((date) => ({ date, name: "Festivo", isCustom: false })),
+      range: { startIso: "2026-12-01T00:00:00-05:00", endIso: "2026-12-31T00:00:00-05:00" },
+      now: new Date(at("2026-12-10T11:00")),
+      hourlyCostFallback: 10_000,
+      estimateHours: () => 10,
+    });
+    expect(summary.byWorker.find((row) => row.workerId === "w1")?.registeredMinutes).toBe(165);
+    expect(summary.byMachine.find((row) => row.machineId === "m1")?.totalMinutes).toBe(105 + 30);
+    expect(summary.byMachine.find((row) => row.machineId === "m2")?.totalMinutes).toBe(30);
+  });
+});
+
+function applyOrThrow(state: ReturnType<typeof stateFromSnapshot>, intent: FloorIntent, atMs: number) {
+  const result = applyCommand(state, { id: `c-${atMs}`, v: 1, seq: 1, at: atMs, ...intent } as FloorCommand);
+  if (!result.ok) throw new Error(result.error);
+  return result.state;
+}

@@ -153,3 +153,32 @@ describe("parseFloorCommand", () => {
     expect(parseFloorCommand({ nope: true })).toEqual({ ok: false, id: null, error: "Comando inválido." });
   });
 });
+
+describe("parseFloorCommand: comandos nuevos y viejos", () => {
+  const ID = "22222222-2222-4222-8222-222222222222";
+  const OTHER = "33333333-3333-4333-8333-333333333333";
+  const envelope = { id: ID, v: 1, seq: 1, at: NOW };
+
+  it("accepts session.add_machines and session.manual, with the manual duration bounded", () => {
+    const add = { ...envelope, type: "session.add_machines", payload: { workerId: WORKER, sessionId: OTHER, activityId: OTHER, machineIds: [OTHER] } };
+    expect(parseFloorCommand(add).ok).toBe(true);
+    expect(parseFloorCommand({ ...add, payload: { ...add.payload, machineIds: [] } }).ok).toBe(false);
+
+    const manual = { ...envelope, type: "session.manual", payload: { workerId: WORKER, machineId: OTHER, stageId: 3, minutes: 90 } };
+    expect(parseFloorCommand(manual).ok).toBe(true);
+    for (const minutes of [0, -15, 1.5, 16 * 60 + 1]) {
+      expect(parseFloorCommand({ ...manual, payload: { ...manual.payload, minutes } }).ok).toBe(false);
+    }
+  });
+
+  it("keeps accepting what old outboxes may still hold: stage.set 100 and start_other with several activities", () => {
+    expect(parseFloorCommand({ ...envelope, type: "stage.set", payload: { workerId: WORKER, machineId: OTHER, stageId: 2, completion: 100 } }).ok).toBe(true);
+    expect(
+      parseFloorCommand({
+        ...envelope,
+        type: "session.start_other",
+        payload: { workerId: WORKER, sessionId: OTHER, activityId: OTHER, activityTypeIds: [OTHER, ID], machineIds: [] },
+      }).ok,
+    ).toBe(true);
+  });
+});

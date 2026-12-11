@@ -49,6 +49,10 @@ export async function applyFloorCommand(context: ApplyContext): Promise<void> {
       return closeSegment(supabase, context, command, "completed");
     case "session.resume":
       return resume(supabase, context, command);
+    case "session.add_machines":
+      return addMachines(supabase, context, command);
+    case "session.manual":
+      return manual(supabase, context, command);
     case "activity.finish_paused":
       return finishPaused(supabase, context, command);
     case "stage.set":
@@ -147,14 +151,7 @@ async function closeSegment(
 
   if (reason === "completed" && segment.kind === "stage" && segment.stage_id !== null) {
     const machineIds = segment.work_session_machines.map((entry) => entry.machine_id);
-    // Otro operario sigue con el cronómetro corriendo: su tiempo ya quedó guardado
-    // y la etapa la cierra el último en terminar.
-    if (await othersActiveOnStage(supabase, { machineIds, stageId: segment.stage_id, workerId })) return;
-    await completeStage(supabase, context, {
-      machineIds: segment.work_session_machines.map((entry) => entry.machine_id),
-      stageId: segment.stage_id,
-      workerId,
-    });
+    await completeStageWhereLast(supabase, context, { machineIds, stageId: segment.stage_id, workerId });
   }
 }
 
@@ -165,7 +162,7 @@ async function resume(supabase: Supabase, context: ApplyContext, command: FloorC
   if (segments[0].worker_id !== workerId) throw new FloorRejection("La actividad es de otro operario.");
 
   const first = segments[0];
-  const machineIds = [...new Set(first.work_session_machines.map((entry) => entry.machine_id))];
+  const machineIds = chainMachineIds(segments);
 
   if (!segments.some((segment) => segment.id === sessionId)) {
     const last = segments[segments.length - 1];
@@ -191,6 +188,109 @@ async function resume(supabase: Supabase, context: ApplyContext, command: FloorC
   await linkMachines(supabase, sessionId, machineIds);
 }
 
+/**
+ * Agregar máquinas a la etapa en curso: cierra el tramo abierto en el toque y
+ * abre `sessionId` en la misma actividad con la unión de máquinas. Una máquina
+ * que ya no está en producción o ya tiene la etapa hecha se salta y se marca;
+ * el cronómetro sigue igual (el tramo nuevo se crea siempre, para que el
+ * Pausar/Terminar que venga después lo encuentre).
+ */
+async function addMachines(supabase: Supabase, context: ApplyContext, command: FloorCommandOf<"session.add_machines">) {
+  const { workerId, sessionId, activityId } = command.payload;
+  await assertWorker(supabase, workerId);
+  const segments = await loadChain(supabase, activityId);
+  if (segments.length === 0) throw new FloorRejection("La actividad no existe: su inicio no se pudo guardar.");
+  if (segments[0].worker_id !== workerId) throw new FloorRejection("La actividad es de otro operario.");
+
+  const before = segments.filter((segment) => segment.id !== sessionId);
+  const previous = before[before.length - 1];
+  if (!previous || previous.kind !== "stage" || previous.stage_id === null) {
+    throw new FloorRejection("Solo se agregan máquinas a una etapa.");
+  }
+  const stageId = previous.stage_id;
+
+  const baseMachineIds = chainMachineIds(before);
+  const requested = [...new Set(command.payload.machineIds)].filter((id) => !baseMachineIds.includes(id));
+  const added = await addableMachines(supabase, requested, stageId);
+  if (added.length < requested.length) context.flags.push("machine_not_added");
+
+  if (!segments.some((segment) => segment.id === sessionId)) {
+    const splitAt = notBefore(context.occurredAt, previous.started_at);
+    if (previous.ended_at === null) {
+      const { error } = await supabase
+        .from("work_sessions")
+        .update({ ended_at: splitAt, end_reason: "paused" })
+        .eq("id", previous.id)
+        .is("ended_at", null);
+      if (error) throw new Error(`No se pudo cerrar el tramo anterior: ${error.message}`);
+    } else if (!sameInstant(previous.ended_at, splitAt)) {
+      // Lo cerró alguien más antes: su cierre se respeta y el tiempo del operario sigue desde el toque.
+      context.flags.push("already_closed");
+    }
+
+    await closeUnknownOpenSession(supabase, context, workerId, sessionId);
+    await insertSegment(supabase, {
+      id: sessionId,
+      activity_id: activityId,
+      worker_id: workerId,
+      kind: "stage",
+      stage_id: stageId,
+      is_reprocess: segments[0].is_reprocess,
+      started_at: notBefore(context.occurredAt, previous.ended_at ?? previous.started_at),
+    });
+  }
+  await linkMachines(supabase, sessionId, [...baseMachineIds, ...added]);
+}
+
+/** De `machineIds`, las que existen, siguen en producción y tienen la etapa pendiente. */
+async function addableMachines(supabase: Supabase, machineIds: string[], stageId: number): Promise<string[]> {
+  if (machineIds.length === 0) return [];
+  const [{ data: machines, error: machinesError }, { data: stages, error: stagesError }] = await Promise.all([
+    supabase.from("machines").select("id, status").in("id", machineIds),
+    supabase.from("machine_stages").select("machine_id, completion").eq("stage_id", stageId).in("machine_id", machineIds),
+  ]);
+  if (machinesError || stagesError) {
+    throw new Error(`No se pudieron verificar las máquinas: ${(machinesError ?? stagesError)?.message}`);
+  }
+  const inProduction = new Set((machines ?? []).filter((row) => row.status === "in_production").map((row) => row.id));
+  const pending = new Set((stages ?? []).filter((row) => row.completion < 100).map((row) => row.machine_id));
+  return machineIds.filter((id) => inProduction.has(id) && pending.has(id));
+}
+
+/**
+ * «Registrar tiempo»: una sesión de etapa ya cerrada, [toque − minutos, toque],
+ * marcada is_manual (los reportes la cuentan completa, sin recortar a la
+ * jornada). Su id es el del comando: reenviarlo no la duplica. Luego marca la
+ * etapa hecha con la misma regla del último operario que Terminar.
+ */
+async function manual(supabase: Supabase, context: ApplyContext, command: FloorCommandOf<"session.manual">) {
+  const { workerId, machineId, stageId, minutes } = command.payload;
+  await assertWorker(supabase, workerId);
+  await assertStage(supabase, stageId);
+  const [status] = await machineStatuses(supabase, [machineId]);
+  if (status !== "in_production") context.flags.push("machine_not_in_production");
+
+  const sessionId = command.id;
+  if (!(await sessionExists(supabase, sessionId))) {
+    const endedAt = context.occurredAt;
+    const isReprocess = await computeSessionIsReprocess(supabase, [machineId], stageId);
+    await insertSegment(supabase, {
+      id: sessionId,
+      activity_id: sessionId,
+      worker_id: workerId,
+      kind: "stage",
+      stage_id: stageId,
+      is_reprocess: isReprocess,
+      started_at: new Date(endedAt.getTime() - minutes * 60_000).toISOString(),
+      ended_at: endedAt.toISOString(),
+      end_reason: "completed",
+      is_manual: true,
+    });
+  }
+  await linkMachines(supabase, sessionId, [machineId]);
+  await completeStageWhereLast(supabase, context, { machineIds: [machineId], stageId, workerId });
+}
+
 async function finishPaused(supabase: Supabase, context: ApplyContext, command: FloorCommandOf<"activity.finish_paused">) {
   const { workerId, activityId } = command.payload;
   const segments = await loadChain(supabase, activityId);
@@ -210,19 +310,20 @@ async function finishPaused(supabase: Supabase, context: ApplyContext, command: 
   }
 
   if (last.kind === "stage" && last.stage_id !== null) {
-    const machineIds = segments[0].work_session_machines.map((entry) => entry.machine_id);
-    if (await othersActiveOnStage(supabase, { machineIds, stageId: last.stage_id, workerId })) return;
-    await completeStage(supabase, context, { machineIds, stageId: last.stage_id, workerId });
+    await completeStageWhereLast(supabase, context, { machineIds: chainMachineIds(segments), stageId: last.stage_id, workerId });
   }
 }
 
-/** Otro operario tiene una sesión abierta en esta etapa y alguna de estas máquinas. */
-async function othersActiveOnStage(
+/**
+ * Máquinas de la lista donde otro operario tiene una sesión abierta en esta
+ * etapa. Por máquina: si A trabaja [m1, m2] y B solo m2, solo m2 está ocupada.
+ */
+async function machinesBusyWithOthers(
   supabase: Supabase,
   input: { machineIds: string[]; stageId: number; workerId: string },
-): Promise<boolean> {
+): Promise<Set<string>> {
   const machineIds = [...new Set(input.machineIds)];
-  if (machineIds.length === 0) return false;
+  if (machineIds.length === 0) return new Set();
   const { data, error } = await supabase
     .from("work_sessions")
     .select("id, work_session_machines!inner(machine_id)")
@@ -230,10 +331,29 @@ async function othersActiveOnStage(
     .eq("stage_id", input.stageId)
     .is("ended_at", null)
     .neq("worker_id", input.workerId)
-    .in("work_session_machines.machine_id", machineIds)
-    .limit(1);
+    .in("work_session_machines.machine_id", machineIds);
   if (error) throw new Error(`No se pudo verificar a los demás operarios: ${error.message}`);
-  return (data ?? []).length > 0;
+  const busy = new Set<string>();
+  for (const row of (data ?? []) as unknown as Array<{ work_session_machines: Array<{ machine_id: string }> }>) {
+    for (const entry of row.work_session_machines) busy.add(entry.machine_id);
+  }
+  return busy;
+}
+
+/**
+ * Regla del último operario, por máquina: la etapa se cierra en las máquinas
+ * donde nadie más tiene el cronómetro corriendo; en las demás la cierra el
+ * último en terminar. El tiempo ya quedó guardado en todos los casos.
+ */
+async function completeStageWhereLast(
+  supabase: Supabase,
+  context: ApplyContext,
+  input: { machineIds: string[]; stageId: number; workerId: string },
+) {
+  const busy = await machinesBusyWithOthers(supabase, input);
+  const machineIds = [...new Set(input.machineIds)].filter((id) => !busy.has(id));
+  if (machineIds.length === 0) return;
+  await completeStage(supabase, context, { machineIds, stageId: input.stageId, workerId: input.workerId });
 }
 
 async function setStage(supabase: Supabase, context: ApplyContext, command: FloorCommandOf<"stage.set">) {
@@ -400,6 +520,10 @@ async function insertSegment(
     stage_id: number | null;
     is_reprocess: boolean;
     started_at: string;
+    /** Solo «Registrar tiempo»: la sesión nace cerrada. */
+    ended_at?: string;
+    end_reason?: "completed";
+    is_manual?: boolean;
   },
 ) {
   const { error } = await supabase.from("work_sessions").upsert(row, { onConflict: "id", ignoreDuplicates: true });
@@ -415,6 +539,18 @@ async function linkMachines(supabase: Supabase, sessionId: string, machineIds: s
       { onConflict: "session_id,machine_id", ignoreDuplicates: true },
     );
   if (error) throw new Error(`No se pudieron asociar las máquinas: ${error.message}`);
+}
+
+/**
+ * Máquinas de la actividad: la unión de sus tramos. Con «Agregar máquina» cada
+ * tramo nuevo trae más máquinas; sin eso todos los tramos tienen las mismas.
+ */
+function chainMachineIds(segments: SegmentRow[]): string[] {
+  const ids = new Set<string>();
+  for (const segment of segments) {
+    for (const entry of segment.work_session_machines) ids.add(entry.machine_id);
+  }
+  return [...ids];
 }
 
 async function sessionExists(supabase: Supabase, sessionId: string) {

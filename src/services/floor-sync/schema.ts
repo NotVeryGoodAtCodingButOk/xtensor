@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FLOOR_COMMAND_TYPES, type FloorCommand } from "@/lib/floor/commands";
+import { FLOOR_COMMAND_TYPES, MANUAL_MAX_MINUTES, type FloorCommand } from "@/lib/floor/commands";
 
 const uuid = z.string().uuid();
 const ids = z.array(uuid).max(200);
@@ -23,6 +23,13 @@ const payloadSchemas = {
   "session.pause": z.object({ workerId: uuid, sessionId: uuid }),
   "session.finish": z.object({ workerId: uuid, sessionId: uuid }),
   "session.resume": z.object({ workerId: uuid, sessionId: uuid, activityId: uuid }),
+  "session.add_machines": z.object({ workerId: uuid, sessionId: uuid, activityId: uuid, machineIds: ids.min(1) }),
+  "session.manual": z.object({
+    workerId: uuid,
+    machineId: uuid,
+    stageId,
+    minutes: z.number().int().min(1).max(MANUAL_MAX_MINUTES),
+  }),
   "activity.finish_paused": z.object({ workerId: uuid, activityId: uuid }),
   "stage.set": z.object({
     workerId: uuid,
