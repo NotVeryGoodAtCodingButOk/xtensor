@@ -42,6 +42,8 @@ export async function setShiftExtensionAction(formData: FormData) {
       mins: formData.get("mins")?.toString(),
     },
     max,
+    // "No extender" (0) solo tiene sentido para un operario: deja su cierre normal.
+    { allowZero: workerId !== null },
   );
   if (minutes === null) {
     redirect(`${PAGE}?jornada=invalida`);

@@ -6,15 +6,21 @@
 /** Botones rápidos, en minutos. */
 export const EXTENSION_PRESETS = [30, 60, 90, 120, 180] as const;
 
+/** Valor del botón "No extender" (solo por operario). */
+export const NO_EXTENSION_VALUE = "none";
+
 /**
- * Minutos pedidos: un botón rápido (`minutes` = "60") o el campo libre
- * (`minutes` = "custom" con `hours` y `mins`). null si no es un número entero
- * positivo o pasa de `max`.
+ * Minutos pedidos: un botón rápido (`minutes` = "60"), el campo libre
+ * (`minutes` = "custom" con `hours` y `mins`) o, con `allowZero` (un operario),
+ * "No extender" → 0. null si no es un número entero válido o pasa de `max`.
  */
 export function parseExtensionMinutes(
   input: { minutes?: string | null; hours?: string | null; mins?: string | null },
   max: number,
+  options: { allowZero?: boolean } = {},
 ): number | null {
+  if (input.minutes === NO_EXTENSION_VALUE) return options.allowZero ? 0 : null;
+
   let total: number;
   if (input.minutes === "custom") {
     const hours = input.hours?.trim() ? Number(input.hours) : 0;
