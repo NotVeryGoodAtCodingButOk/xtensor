@@ -1614,7 +1614,7 @@ select {
 .xt-board-row {
   display: grid;
   /* Debe coincidir con la clase grid-cols-[…] del encabezado y de BoardRow (src/app/planta/tablero/page.tsx). */
-  grid-template-columns: 4.5rem minmax(0, 1.8fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.8fr) minmax(0, 1.4fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1.2fr);
+  grid-template-columns: 4.5rem minmax(0, 3.4fr) minmax(0, 1.2fr) minmax(0, 0.7fr) minmax(0, 1.5fr) minmax(0, 1.8fr) minmax(0, 0.8fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1.2fr);
   align-items: center;
   gap: 0.75rem;
 }
