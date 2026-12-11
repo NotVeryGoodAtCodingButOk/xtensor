@@ -281,8 +281,13 @@ export function createFloorClient(options: FloorClientOptions) {
         return false;
       }
       if (response.status === 304 && stored) {
-        const serverTime = Number(response.headers.get("X-Server-Time")) || stored.snapshot.serverTime;
-        stored = { ...stored, clockOffsetMs: Math.round(serverTime - midpoint), receivedAt };
+        // El edge de Vercel puede quitar X-Server-Time de un 304. Sin él, la hora
+        // del snapshot es vieja: medir con ella atrasaría los cronómetros ~30 s en
+        // cada refresco. Entonces se conserva el desfase medido antes.
+        const headerTime = Number(response.headers.get("X-Server-Time"));
+        const serverTime = headerTime || stored.snapshot.serverTime;
+        const clockOffsetMs = headerTime ? Math.round(headerTime - midpoint) : stored.clockOffsetMs;
+        stored = { ...stored, clockOffsetMs, receivedAt };
         write(FLOOR_KEYS.snapshot, stored);
         base = stateFromSnapshot(stored.snapshot, stored.clockOffsetMs);
         pruneAcked(serverTime);

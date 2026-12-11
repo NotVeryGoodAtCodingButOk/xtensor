@@ -230,4 +230,28 @@ describe("floor client: sync", () => {
     const stored = JSON.parse(ctx.storage.data.get(FLOOR_KEYS.snapshot)!);
     expect(stored.clockOffsetMs).toBe(120_000);
   });
+
+  it("keeps the measured clock offset on a 304 that lost X-Server-Time (no drift)", async () => {
+    const ctx = setup({ handler: () => json(snapshot(T0 + 120_000), { headers: { ETag: '"a"' } }) });
+    ctx.client.load();
+    await ctx.client.refreshSnapshot();
+    ctx.setHandler(() => new Response(null, { status: 304 })); // el edge quitó la cabecera
+    for (let i = 0; i < 3; i++) {
+      ctx.advance(30_000);
+      await ctx.client.refreshSnapshot();
+    }
+    const stored = JSON.parse(ctx.storage.data.get(FLOOR_KEYS.snapshot)!);
+    expect(stored.clockOffsetMs).toBe(120_000);
+  });
+
+  it("re-measures the offset on a 304 that carries X-Server-Time", async () => {
+    const ctx = setup({ handler: () => json(snapshot(T0), { headers: { ETag: '"a"' } }) });
+    ctx.client.load();
+    await ctx.client.refreshSnapshot();
+    ctx.advance(30_000);
+    ctx.setHandler(() => new Response(null, { status: 304, headers: { "X-Server-Time": String(T0 + 90_000) } }));
+    await ctx.client.refreshSnapshot();
+    const stored = JSON.parse(ctx.storage.data.get(FLOOR_KEYS.snapshot)!);
+    expect(stored.clockOffsetMs).toBe(60_000);
+  });
 });
