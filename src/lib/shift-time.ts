@@ -181,6 +181,39 @@ export function effectiveWorkedMsByDay(
   return result;
 }
 
+/**
+ * Reloj corrido entre t0 y t1, por día de Bogotá. Es como cuenta una sesión de
+ * «Registrar tiempo»: el operario dijo cuánto trabajó, así que no se recorta.
+ */
+export function wallClockMsByDay(t0: number, t1: number): Map<string, number> {
+  const result = new Map<string, number>();
+  if (!Number.isFinite(t0) || !Number.isFinite(t1) || t1 <= t0) return result;
+  let cursor = t0;
+  while (cursor < t1) {
+    const nextMidnight = bogotaLocalToMs(addDaysToDateKey(bogotaDateKey(cursor), 1), "00:00");
+    const end = Math.min(nextMidnight, t1);
+    const dateKey = bogotaDateKey(cursor);
+    result.set(dateKey, (result.get(dateKey) ?? 0) + (end - cursor));
+    cursor = end;
+  }
+  return result;
+}
+
+/**
+ * Tiempo que cuenta de una sesión entre t0 y t1, por día de Bogotá: completo
+ * si es de «Registrar tiempo» (`isManual`), si no recortado a la jornada.
+ */
+export function sessionWorkedMsByDay(
+  t0: number,
+  t1: number,
+  shift: ShiftCalendar,
+  holidays: Set<string>,
+  workerId: string | null,
+  isManual = false,
+): Map<string, number> {
+  return isManual ? wallClockMsByDay(t0, t1) : effectiveWorkedMsByDay(t0, t1, shift, holidays, workerId);
+}
+
 /** Total de effectiveWorkedMsByDay. */
 export function effectiveWorkedMs(
   t0: number,

@@ -89,6 +89,8 @@ function mapLaborSessionRow(row: SessionWithMachineIdsRow): LaborSessionInput {
     endedAt: row.ended_at,
     endReason: row.end_reason,
     machineIds: row.work_session_machines.map((m) => m.machine_id),
+    // Sin la migración 0040 la columna no viene: cuenta como sesión normal.
+    isManual: row.is_manual ?? false,
   };
 }
 

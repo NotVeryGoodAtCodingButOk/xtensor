@@ -15,7 +15,7 @@ import {
   shiftFromSettings,
   summarizeMachineLabor,
   UNCLASSIFIED_ACTIVITY_ID,
-  workedMinutes,
+  sessionMinutes,
   type FactoryShift,
   type HolidaySet,
   type LaborActivityTypeInput,
@@ -513,7 +513,7 @@ export function buildMachineLaborDetail(input: {
     if (session.kind === "stage" && session.stageId === null) continue;
 
     const minutes =
-      workedMinutes(session.startedAt, session.endedAt ?? nowIso, input.shift, input.holidays, session.workerId) /
+      sessionMinutes(session, session.startedAt, session.endedAt ?? nowIso, input.shift, input.holidays) /
       session.machineIds.length;
     if (minutes <= 0) continue;
 

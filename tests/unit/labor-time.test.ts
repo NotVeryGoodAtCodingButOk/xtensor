@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   availableShiftMinutes,
+  sessionMinutes,
+  sessionMinutesByDay,
   shiftFromSettings,
   splitEqually,
   summarizeLabor,
@@ -414,5 +416,62 @@ describe("summarizeLabor", () => {
 
     const logged = summary.sessions.reduce((total, session) => total + session.minutes, 0);
     expect(logged).toBe(summary.totals.registeredMinutes);
+  });
+});
+
+describe("«Registrar tiempo» (sesiones manuales) cuentan completas", () => {
+  const manual = (startedAt: string, endedAt: string): LaborSessionInput => ({
+    id: "manual",
+    workerId: "w1",
+    kind: "stage",
+    stageId: 4,
+    activityTypeIds: [],
+    note: null,
+    isReprocess: false,
+    startedAt,
+    endedAt,
+    endReason: "completed",
+    machineIds: ["m1"],
+    isManual: true,
+  });
+
+  it("does not clip a manual session to breaks, the shift end, weekends or holidays", () => {
+    // 08:00–10:00 tiene la pausa de las 09:00: una sesión normal da 105, la manual 120.
+    expect(workedMinutes("2026-06-01T08:00:00-05:00", "2026-06-01T10:00:00-05:00", shift, noHolidays)).toBe(105);
+    expect(sessionMinutes({ workerId: "w1", isManual: true }, "2026-06-01T08:00:00-05:00", "2026-06-01T10:00:00-05:00", shift, noHolidays)).toBe(120);
+    // Domingo y festivo: cero para una normal, completo para la manual.
+    expect(sessionMinutes({ workerId: "w1" }, "2026-06-07T10:00:00-05:00", "2026-06-07T11:00:00-05:00", shift, noHolidays)).toBe(0);
+    expect(sessionMinutes({ workerId: "w1", isManual: true }, "2026-06-07T10:00:00-05:00", "2026-06-07T11:00:00-05:00", shift, noHolidays)).toBe(60);
+    expect(
+      sessionMinutes({ workerId: "w1", isManual: true }, "2026-06-01T10:00:00-05:00", "2026-06-01T10:45:00-05:00", shift, [
+        { date: "2026-06-01", name: "Festivo", isCustom: false },
+      ]),
+    ).toBe(45);
+  });
+
+  it("splits a manual session that crosses midnight by Bogotá day", () => {
+    const byDay = sessionMinutesByDay({ workerId: "w1", isManual: true }, "2026-06-01T23:30:00-05:00", "2026-06-02T00:45:00-05:00", shift, noHolidays);
+    expect(Object.fromEntries(byDay)).toEqual({ "2026-06-01": 30, "2026-06-02": 45 });
+  });
+
+  it("summarizeLabor counts it exactly (and still clips it to the requested range), split per machine like any session", () => {
+    const summary = summarizeLabor({
+      sessions: [{ ...manual("2026-06-01T08:00:00-05:00", "2026-06-01T10:00:00-05:00"), machineIds: ["m1", "m2"] }],
+      workers,
+      machines,
+      stages,
+      shift,
+      holidays: noHolidays,
+      range: { startIso: "2026-06-01T08:30:00-05:00", endIso: "2026-06-02T00:00:00-05:00" },
+      now: "2026-06-01T12:00:00-05:00",
+      hourlyCostFallback: 20_000,
+      estimateHours: () => 1,
+    });
+    expect(summary.totals.registeredMinutes).toBe(90);
+    expect(summary.byMachine.find((row) => row.machineId === "m1")?.totalMinutes).toBe(45);
+    expect(summary.byMachine.find((row) => row.machineId === "m2")?.totalMinutes).toBe(45);
+    // Sin distinción visible: en la bitácora es una sesión de etapa más.
+    expect(summary.sessions[0]).toMatchObject({ kind: "stage", minutes: 90 });
+    expect(summary.sessions[0]).not.toHaveProperty("isManual");
   });
 });

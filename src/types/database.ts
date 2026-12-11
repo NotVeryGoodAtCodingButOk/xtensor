@@ -633,6 +633,8 @@ export type Database = {
           started_at: string;
           ended_at: string | null;
           end_reason: "completed" | "paused" | null;
+          /** «Registrar tiempo»: se cuenta completo, sin recortar a la jornada. */
+          is_manual: boolean;
           created_at: string;
         };
         Insert: {
@@ -646,6 +648,7 @@ export type Database = {
           started_at?: string;
           ended_at?: string | null;
           end_reason?: "completed" | "paused" | null;
+          is_manual?: boolean;
           created_at?: string;
         };
         Update: {
@@ -659,6 +662,7 @@ export type Database = {
           started_at?: string;
           ended_at?: string | null;
           end_reason?: "completed" | "paused" | null;
+          is_manual?: boolean;
           created_at?: string;
         };
         Relationships: [];
