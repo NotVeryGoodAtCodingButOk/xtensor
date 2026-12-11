@@ -9,7 +9,8 @@ import {
   PartialDataBadge,
   TrackingSinceNote,
 } from "@/components/admin/machine-labor-report";
-import { STAGE_COLORS, TimeBarList, TimeLegend, type TimeBarRow } from "@/components/admin/time-bars";
+import { TimeBarList, TimeLegend, type TimeBarRow } from "@/components/admin/time-bars";
+import { STAGE_COLORS } from "@/lib/stage-colors";
 import { StatisticsTabs } from "@/components/admin/statistics-tabs";
 import { formatDateTime } from "@/components/admin/stats-ui";
 import { AdminShell } from "@/components/app-shell";
