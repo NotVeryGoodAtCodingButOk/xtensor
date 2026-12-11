@@ -58,7 +58,7 @@ function toBarRow(row: WorkerTimeRow, preset: LaborRangePreset): TimeBarRow {
       },
     ],
     totalHours: row.totalHours,
-    totalNote: "registradas",
+    referenceHours: row.referenceHours,
   };
 }
 
@@ -115,10 +115,15 @@ export default async function WorkerTimePage({ searchParams }: { searchParams: P
             </div>
           </CardHeader>
           <CardContent className="grid gap-4">
+            <p className="text-sm text-[var(--xt-steel)]">
+              100% = horas de turno del periodo hasta hoy, sin pausas ni festivos, más extensiones.
+            </p>
             <TimeLegend activities />
             <TimeBarList
               rows={report.workers.map((row) => toBarRow(row, range.preset))}
               empty="Ningún operario registró tiempo en este rango."
+              scaling="reference"
+              noReferenceText="Sin jornada en este rango"
             />
           </CardContent>
         </Card>

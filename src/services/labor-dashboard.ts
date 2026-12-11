@@ -143,6 +143,9 @@ export type LaborDashboard = {
   shift: FactoryShift;
   settings: ProductionSettings;
   summary: LaborSummary;
+  holidays: Awaited<ReturnType<typeof listHolidays>>;
+  /** workers.created_at por operario (incluye eliminados). */
+  workerCreatedAt: Record<string, string>;
   granularity: LaborGranularity;
   /** Jornada por período (día/semana/mes) de toda la planta, o del operario si se pidió `workerId`. */
   periods: LaborPeriodRow[];
@@ -218,6 +221,8 @@ export async function getLaborDashboard(
     shift,
     settings,
     summary: { ...summary, byWorker },
+    holidays,
+    workerCreatedAt: Object.fromEntries(workerRows.map((worker) => [worker.id, worker.created_at])),
     granularity,
     periods,
   };
