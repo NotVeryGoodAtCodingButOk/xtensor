@@ -14,9 +14,6 @@ import type { ActivityTypeView } from "@/services/activity-types";
 
 const DESCRIPTION_MAX_LENGTH = 120;
 
-const selectCls =
-  "h-8 min-w-48 rounded-[2px] border border-[var(--xt-aluminum)] bg-[var(--xt-white)] px-2 text-sm focus-visible:border-[var(--xt-black)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--xt-yellow)]";
-
 function sessionsLabel(count: number) {
   return count === 1 ? "1 sesión" : `${count} sesiones`;
 }
@@ -24,8 +21,8 @@ function sessionsLabel(count: number) {
 /**
  * CRUD for the activities a worker can log time against outside the
  * production stages. Deactivating hides an activity from the factory floor
- * without touching the hours already registered under it. Deleting one that
- * already has hours asks where to move them (move_to_id) first.
+ * without touching the hours already registered under it. Deleting hides it
+ * for good (soft delete) but keeps its hours in the history.
  */
 export function ActivityTypesManager({
   activityTypes,
@@ -36,7 +33,6 @@ export function ActivityTypesManager({
   usageById: Record<string, number>;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
   return (
@@ -50,7 +46,6 @@ export function ActivityTypesManager({
           onClick={() => {
             setAdding(true);
             setEditingId(null);
-            setDeletingId(null);
           }}
         >
           <Plus className="h-4 w-4" />
@@ -133,18 +128,6 @@ export function ActivityTypesManager({
             );
           }
 
-          if (deletingId === type.id && usage > 0) {
-            return (
-              <MoveHoursAndDeleteForm
-                key={type.id}
-                type={type}
-                usage={usage}
-                targets={mergeTargets(activityTypes, type)}
-                onCancel={() => setDeletingId(null)}
-              />
-            );
-          }
-
           return (
             <div
               key={type.id}
@@ -167,32 +150,21 @@ export function ActivityTypesManager({
                   title="Editar"
                   onClick={() => {
                     setEditingId(type.id);
-                    setDeletingId(null);
-                    setAdding(false);
+                            setAdding(false);
                   }}
                   className="rounded p-1 hover:bg-[var(--xt-yellow-soft)]"
                 >
                   <Pencil className="h-3 w-3" />
                 </button>
-                {usage > 0 ? (
-                  <DeleteButton
-                    onClick={() => {
-                      setDeletingId(type.id);
-                      setEditingId(null);
-                      setAdding(false);
-                    }}
-                  />
-                ) : (
-                  <form
-                    action={deleteActivityTypeAction}
-                    onSubmit={(e) => {
-                      if (!confirm(`¿Eliminar "${type.name}"?`)) e.preventDefault();
-                    }}
-                  >
-                    <input type="hidden" name="id" value={type.id} />
-                    <DeleteButton type="submit" />
-                  </form>
-                )}
+                <form
+                  action={deleteActivityTypeAction}
+                  onSubmit={(e) => {
+                    if (!confirm(deleteMessage(type.name, usage))) e.preventDefault();
+                  }}
+                >
+                  <input type="hidden" name="id" value={type.id} />
+                  <DeleteButton />
+                </form>
               </span>
             </div>
           );
@@ -202,97 +174,19 @@ export function ActivityTypesManager({
   );
 }
 
-/**
- * Destinos posibles para las horas de una actividad que se elimina. Si la
- * actividad se asocia a máquinas, sus sesiones conservan esas máquinas: solo
- * se ofrecen destinos que también se asocian a máquinas.
- */
-function mergeTargets(activityTypes: ActivityTypeView[], source: ActivityTypeView) {
-  return activityTypes.filter(
-    (candidate) => candidate.id !== source.id && (!source.allowsMachine || candidate.allowsMachine),
-  );
+function deleteMessage(name: string, usage: number) {
+  const hours = usage > 0 ? ` Sus horas (${sessionsLabel(usage)}) se conservan en el historial.` : "";
+  return `¿Eliminar "${name}"?${hours} Ya no se ofrecerá para trabajos nuevos.`;
 }
 
-function DeleteButton({ type = "button", onClick }: { type?: "button" | "submit"; onClick?: () => void }) {
+function DeleteButton() {
   return (
     <button
-      type={type}
-      onClick={onClick}
+      type="submit"
       className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-xs font-semibold text-[var(--xt-steel)] hover:bg-[var(--xt-cement)] hover:text-[var(--line-pro-red)]"
     >
       <Trash2 className="h-3 w-3" />
       Eliminar
     </button>
-  );
-}
-
-/**
- * Una actividad con horas no se puede borrar sin más: sus sesiones pasan a
- * otra actividad (move_to_id) y luego se elimina.
- */
-function MoveHoursAndDeleteForm({
-  type,
-  usage,
-  targets,
-  onCancel,
-}: {
-  type: ActivityTypeView;
-  usage: number;
-  targets: ActivityTypeView[];
-  onCancel: () => void;
-}) {
-  return (
-    <form
-      action={deleteActivityTypeAction}
-      onSubmit={(e) => {
-        const select = e.currentTarget.elements.namedItem("move_to_id") as HTMLSelectElement | null;
-        const target = targets.find((candidate) => candidate.id === select?.value);
-        if (!target || !confirm(`¿Eliminar "${type.name}" y mover sus horas a "${target.name}"?`)) {
-          e.preventDefault();
-        }
-      }}
-      className="grid gap-3 border border-[var(--line-pro-red)] bg-[var(--xt-paper)] p-3 text-sm"
-    >
-      <input type="hidden" name="id" value={type.id} />
-      <p>
-        <strong>{type.name}</strong> tiene horas registradas ({sessionsLabel(usage)}). Antes de eliminarla, elige a qué
-        actividad pasan esas horas.
-      </p>
-      {targets.length === 0 ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-[var(--xt-steel)]">
-            {type.allowsMachine
-              ? "No hay otra actividad con máquina a donde moverlas. Agrega una primero."
-              : "No hay otra actividad a donde moverlas. Agrega una primero."}
-          </p>
-          <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex flex-wrap items-center gap-2 font-semibold">
-            Mover sus horas a…
-            <select name="move_to_id" required defaultValue="" className={selectCls} autoFocus>
-              <option value="" disabled>
-                Elige una actividad
-              </option>
-              {targets.map((target) => (
-                <option key={target.id} value={target.id}>
-                  {target.isActive ? target.name : `${target.name} (inactiva)`}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Button type="submit" size="sm" variant="danger">
-            <Trash2 className="h-3 w-3" />
-            Eliminar
-          </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      )}
-    </form>
   );
 }

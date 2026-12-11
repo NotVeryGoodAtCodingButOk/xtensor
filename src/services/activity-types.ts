@@ -18,14 +18,6 @@ export type ActivityTypeView = {
 const NAME_MAX_LENGTH = 60;
 export const DESCRIPTION_MAX_LENGTH = 120;
 
-/** La actividad tiene horas registradas y no se dijo a cuál moverlas. */
-export class ActivityTypeHasHoursError extends Error {
-  constructor() {
-    super("Esta actividad tiene horas registradas. Elige a qué actividad moverlas.");
-    this.name = "ActivityTypeHasHoursError";
-  }
-}
-
 export function mapActivityType(row: ActivityTypeRow): ActivityTypeView {
   return {
     id: row.id,
@@ -37,14 +29,22 @@ export function mapActivityType(row: ActivityTypeRow): ActivityTypeView {
   };
 }
 
-/** Catálogo ordenado como se muestra en planta. `activeOnly` para la tablet. */
-export async function listActivityTypes(activeOnly = false): Promise<ActivityTypeView[]> {
+/**
+ * Catálogo ordenado como se muestra en planta. `activeOnly` para la tablet.
+ * Las actividades eliminadas (`deleted_at`) quedan ocultas salvo `includeDeleted`,
+ * que usan las estadísticas para resolver nombres del historial.
+ */
+export async function listActivityTypes(activeOnly = false, includeDeleted = false): Promise<ActivityTypeView[]> {
   const supabase = createSupabaseAdminClient();
   let query = supabase
     .from("activity_types")
     .select("*")
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });
+
+  if (!includeDeleted) {
+    query = query.is("deleted_at", null);
+  }
 
   if (activeOnly) {
     query = query.eq("is_active", true);
@@ -131,47 +131,19 @@ export async function listActivityTypeUsage(): Promise<Record<string, number>> {
 }
 
 /**
- * Borra una actividad del catálogo. Sin horas registradas se borra directo;
- * con horas hay que decir a cuál moverlas (`moveToId`) y se hace en una sola
- * transacción con la RPC merge_activity_type. Sin `moveToId` lanza
- * ActivityTypeHasHoursError.
+ * Elimina la actividad de las listas sin borrar la fila: las sesiones que ya
+ * la usan conservan su nombre en el historial y las estadísticas.
  */
-export async function deleteActivityType(id: string, moveToId?: string | null): Promise<"deleted" | "moved"> {
+export async function deleteActivityType(id: string): Promise<void> {
   const supabase = createSupabaseAdminClient();
-  const { count, error: usageError } = await supabase
-    .from("work_session_activity_types")
-    .select("session_id", { count: "exact", head: true })
-    .eq("activity_type_id", id);
-
-  if (usageError) {
-    throw new Error(`No se pudo consultar el uso de la actividad: ${usageError.message}`);
-  }
-
-  if ((count ?? 0) > 0) {
-    if (!moveToId) {
-      throw new ActivityTypeHasHoursError();
-    }
-
-    const { error: mergeError } = await supabase.rpc("merge_activity_type", {
-      source_activity_type_id: id,
-      target_activity_type_id: moveToId,
-    });
-    if (mergeError) {
-      throw new Error(`No se pudieron mover las horas: ${mergeError.message}`);
-    }
-    return "moved";
-  }
-
-  const { error } = await supabase.from("activity_types").delete().eq("id", id);
+  const { error } = await supabase
+    .from("activity_types")
+    .update({ deleted_at: new Date().toISOString(), is_active: false })
+    .eq("id", id);
 
   if (error) {
-    if (error.code === "23503") {
-      // Alguien registró horas entre la consulta y el borrado.
-      throw new ActivityTypeHasHoursError();
-    }
     throw new Error(`No se pudo eliminar la actividad: ${error.message}`);
   }
-  return "deleted";
 }
 
 function normalizeName(value: string): string {

@@ -208,7 +208,7 @@ export async function getMachineLaborDetail(machineId: string): Promise<MachineL
     loadLaborContext(),
     getFirstSessionStartedAt(),
     listSessionsForMachines([machine.id]),
-    listActivityTypes(),
+    listActivityTypes(false, true),
   ]);
   const now = new Date();
   const totals = summarizeMachineLabor({
