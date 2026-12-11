@@ -6,8 +6,9 @@ import { ReturnToWorkersBar } from "@/components/factory/return-to-workers-bar";
 import { QueryToast } from "@/components/ui/query-toast";
 import type { DispatchResult } from "@/lib/floor/client";
 import type { FloorIntent } from "@/lib/floor/commands";
+import { liveTimerAt } from "@/lib/floor/timer";
 import type { FloorSessionView } from "@/lib/floor/views";
-import { deriveStageCardState, formatElapsedTime, sameMachineSet, totalElapsedMs } from "@/lib/work-session-ui";
+import { deriveStageCardState, formatElapsedTime, sameMachineSet } from "@/lib/work-session-ui";
 
 export type TaskStage = {
   id: number;
@@ -190,7 +191,7 @@ export function TaskGrid({
                     {card.name}
                   </h2>
                   {card.isCurrentSession && openSession ? (
-                    <CardTimer startedAt={openSession.startedAt} accumulatedMs={openSession.accumulatedMs} />
+                    <CardTimer session={openSession} />
                   ) : null}
                   {paused ? <p className="xt-task-card-timer">{formatElapsedTime(paused.accumulatedMs)}</p> : null}
                   {!card.state.allDone && othersWorking?.get(card.stageId) ? (
@@ -293,9 +294,11 @@ export function TaskGrid({
 /**
  * Live HH:MM:SS ticker for the card matching the worker's open session. Counts
  * from the time already logged before the last pause, so reanudar picks up
- * where the cronómetro left off instead of restarting at zero.
+ * where the cronómetro left off instead of restarting at zero. Only shift time
+ * counts (same as the reports): it stands still during breaks and off-hours
+ * and says so in a small note.
  */
-function CardTimer({ startedAt, accumulatedMs }: { startedAt: string; accumulatedMs: number }) {
+function CardTimer({ session }: { session: FloorSessionView }) {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -303,5 +306,22 @@ function CardTimer({ startedAt, accumulatedMs }: { startedAt: string; accumulate
     return () => window.clearInterval(interval);
   }, []);
 
-  return <p className="xt-task-card-timer">{formatElapsedTime(totalElapsedMs(accumulatedMs, startedAt, now))}</p>;
+  const timer = liveTimerAt(
+    {
+      workerId: session.workerId,
+      accumulatedMs: session.accumulatedMs,
+      startedAtMs: new Date(session.startedAt).getTime(),
+      calendar: session.calendar,
+    },
+    now,
+  );
+
+  return (
+    <>
+      <p className={`xt-task-card-timer ${timer.frozenLabel ? "xt-timer-frozen" : ""}`}>
+        {formatElapsedTime(timer.elapsedMs)}
+      </p>
+      {timer.frozenLabel ? <p className="xt-timer-note">{timer.frozenLabel}</p> : null}
+    </>
+  );
 }

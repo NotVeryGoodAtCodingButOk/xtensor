@@ -6,7 +6,13 @@
  * Sin dependencias de React ni de Supabase: lo usan el iPad y el servidor.
  */
 
-export const FLOOR_SNAPSHOT_VERSION = 1;
+import type { ShiftCalendar } from "@/lib/shift-time";
+
+/**
+ * v2 agrega `calendar` (jornada para los cronómetros). El iPad puede tener
+ * guardado un v1 hasta el próximo snapshot: sin calendario cuenta reloj corrido.
+ */
+export const FLOOR_SNAPSHOT_VERSION = 2;
 
 export type FloorWorker = { id: string; name: string; role: string; color: string | null };
 
@@ -86,8 +92,19 @@ export type FloorPrevioRow = {
   previos: FloorPrevio[];
 };
 
+/**
+ * Jornada de planta (horario, pausas, extensiones de "Alargar jornada") y los
+ * festivos que pueden tocar a los cronómetros. Con esto el iPad congela y
+ * reanuda los cronómetros igual que los reportes, también sin conexión.
+ */
+export type FloorCalendar = {
+  shift: ShiftCalendar;
+  /** "yyyy-MM-dd". */
+  holidays: string[];
+};
+
 export type FloorSnapshot = {
-  version: typeof FLOOR_SNAPSHOT_VERSION;
+  version: 1 | typeof FLOOR_SNAPSHOT_VERSION;
   /** Hora del servidor al armar el snapshot. */
   serverTime: number;
   workers: FloorWorker[];
@@ -99,4 +116,6 @@ export type FloorSnapshot = {
   activities: FloorActivity[];
   /** Almacén: máquinas pendientes y en producción con sus previos. */
   previoRows: FloorPrevioRow[];
+  /** Falta en snapshots v1 (guardados en el iPad antes de esta versión). */
+  calendar?: FloorCalendar;
 };

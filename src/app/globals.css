@@ -1026,6 +1026,20 @@ select {
   letter-spacing: 0.04em;
 }
 
+/* Cronómetro quieto (pausa de la jornada o fuera de turno): atenuado, con nota pequeña. */
+.xt-timer-frozen {
+  opacity: 0.5;
+}
+
+.xt-timer-note {
+  margin: 0;
+  color: var(--xt-steel);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .xt-task-card-actions {
   display: flex;
   align-self: end;
@@ -1353,6 +1367,12 @@ select {
 .xt-active-bar-btn-finish {
   background: var(--xt-yellow);
   color: var(--xt-black);
+}
+
+.xt-active-bar-frozen {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .xt-active-bar-warning {

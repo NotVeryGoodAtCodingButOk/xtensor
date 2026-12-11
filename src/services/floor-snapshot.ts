@@ -1,10 +1,20 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { FLOOR_SNAPSHOT_VERSION, type FloorActivity, type FloorMachine, type FloorSnapshot } from "@/lib/floor/types";
+import {
+  FLOOR_SNAPSHOT_VERSION,
+  type FloorActivity,
+  type FloorCalendar,
+  type FloorMachine,
+  type FloorSnapshot,
+} from "@/lib/floor/types";
 import { isResumable } from "@/lib/floor/state";
+import { addDaysToDateKey, bogotaDateKey, type ShiftExtension } from "@/lib/shift-time";
 import { listActivityTypes } from "@/services/activity-types";
 import { chunked, fetchAllPages } from "@/services/batching";
-import { listWorkers } from "@/services/catalog";
+import { listHolidays, listWorkers } from "@/services/catalog";
+import { shiftFromSettings } from "@/services/labor-time";
 import { listMachinePrevioRows } from "@/services/previos";
+import { getSettings, mapSettings } from "@/services/settings";
+import { listActiveShiftExtensions } from "@/services/shift-extensions";
 import { listMachinesForActivities } from "@/services/work-sessions";
 import type { Database } from "@/types/database";
 
@@ -12,6 +22,8 @@ type WorkSessionRow = Database["public"]["Tables"]["work_sessions"]["Row"];
 
 /** Hasta cuándo atrás se puede reanudar algo pausado (igual que listPausedActivities). */
 const PAUSED_ACTIVITY_WINDOW_DAYS = 30;
+/** Festivos hacia adelante: el iPad puede seguir varios días con el último snapshot. */
+const CALENDAR_DAYS_AHEAD = 31;
 
 type MachineSnapshotRow = {
   id: string;
@@ -62,15 +74,30 @@ export async function getFloorSnapshot(now: Date = new Date()): Promise<FloorSna
   const supabase = createSupabaseAdminClient();
   const serverTime = now.getTime();
 
-  const [workers, stages, machineRows, activityMachines, activityTypes, activities, previoRows] = await Promise.all([
-    listWorkers(true),
-    loadStages(supabase),
-    loadMachinesInProduction(supabase),
-    listMachinesForActivities(now),
-    listActivityTypes(true),
-    loadActivities(supabase, now),
-    listMachinePrevioRows(),
-  ]);
+  const [
+    workers,
+    stages,
+    machineRows,
+    activityMachines,
+    activityTypes,
+    activities,
+    previoRows,
+    settingsRow,
+    holidays,
+    extensions,
+  ] = await Promise.all([
+      listWorkers(true),
+      loadStages(supabase),
+      loadMachinesInProduction(supabase),
+      listMachinesForActivities(now),
+      listActivityTypes(true),
+      loadActivities(supabase, now),
+      listMachinePrevioRows(),
+      getSettings(),
+      listHolidays(),
+      // Pocas filas (una por día alargado): se traen todas y se recortan abajo.
+      listActiveShiftExtensions(),
+    ]);
 
   const logsByMachine = await loadLatestStageLogs(
     supabase,
@@ -116,6 +143,8 @@ export async function getFloorSnapshot(now: Date = new Date()): Promise<FloorSna
     );
   });
 
+  const calendarFrom = calendarStartDate(visibleActivities, now);
+
   return {
     version: FLOOR_SNAPSHOT_VERSION,
     serverTime,
@@ -156,6 +185,45 @@ export async function getFloorSnapshot(now: Date = new Date()): Promise<FloorSna
           received: previo.received,
         })),
       })),
+    calendar: buildFloorCalendar({
+      settings: mapSettings(settingsRow),
+      holidays: holidays.map((holiday) => holiday.date),
+      extensions,
+      from: calendarFrom,
+      to: addDaysToDateKey(bogotaDateKey(serverTime), CALENDAR_DAYS_AHEAD),
+    }),
+  };
+}
+
+/**
+ * Desde qué día (Bogotá) necesita el iPad festivos y extensiones: el tramo más
+ * viejo de lo que muestra (para que el tiempo acumulado cuadre con los
+ * reportes), y como mínimo la ventana de pausadas.
+ */
+function calendarStartDate(activities: FloorActivity[], now: Date): string {
+  let earliest = now.getTime() - PAUSED_ACTIVITY_WINDOW_DAYS * 24 * 60 * 60_000;
+  for (const activity of activities) {
+    for (const segment of activity.segments) {
+      if (segment.startedAt < earliest) earliest = segment.startedAt;
+    }
+  }
+  return bogotaDateKey(earliest);
+}
+
+/** Jornada para los cronómetros del iPad: solo los festivos y extensiones de la ventana. */
+export function buildFloorCalendar(input: {
+  settings: Parameters<typeof shiftFromSettings>[0];
+  holidays: string[];
+  extensions: ShiftExtension[];
+  from: string;
+  to: string;
+}): FloorCalendar {
+  return {
+    shift: shiftFromSettings(
+      input.settings,
+      input.extensions.filter((extension) => extension.date >= input.from && extension.date <= input.to),
+    ),
+    holidays: input.holidays.filter((date) => date >= input.from && date <= input.to),
   };
 }
 
