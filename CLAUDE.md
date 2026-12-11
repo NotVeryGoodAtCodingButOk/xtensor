@@ -57,7 +57,7 @@ The core business logic lives entirely in **`src/services/calculations.ts`** and
 
 The calculation pipeline:
 1. `estimateTotalHours(salePriceCop, settings)` — derives hours from sale price × labor factor ÷ hourly cost
-2. `calculateProgressPct(stageProgress, stages)` — weighted average across 7 stages (each stage has a `completionPercentage` threshold; completion values: the DB allows 0/25/50/75/100, the factory UI only uses 0 and 100)
+2. `calculateProgressPct(stageProgress, stages)` — weighted average across 8 stages (each stage has a `completionPercentage` threshold; completion values: the DB allows 0/25/50/75/100, the factory UI only uses 0 and 100)
 3. `calculateQueue(machines, settings)` — sorts by `orderPosition`, accumulates remaining hours into a queue
 4. `estimateDeliveryDate(accumulatedHours, startDate, settings, holidays)` — walks a labor calendar respecting Mon-Fri/Sat/Sun hours and Colombian holidays
 
@@ -75,7 +75,7 @@ Services map from database rows → domain types. UI consumes domain types only.
 - **Machine**: a production order identified by `serial_number` (cotización/quote number). Has `orderPosition` for queue ordering and `status: "pending" (previos) | "in_production" | "finished" | "shipped" | "on_hold" (propias en espera)`.
 - **Labor budget**: max hours = sale × labor % of the equipment (catalog, fallback `settings.labor_factor`) ÷ average hourly cost. Spent hours come from `work_sessions` (timers) for the whole life of the machine (`src/services/machine-labor.ts`); real cost uses each worker's `hourly_cost_cop`.
 - **Reestimada**: baseline date compared against the live estimated date to flag delays. Every replan (reorder, queue entry/exit, % or capacity change) shifts it by the same days as the live date (`shiftReestimatedDates` in `machines.ts`), so planned changes don't create false delays but real slippage stays visible.
-- **Stages**: 7 fixed production stages (Material → Armar → Resoldar → Pulir → Pintar → Ensamblar → Empacar). Defined as constants in `calculations.ts` as `DEFAULT_STAGES`, also stored in the `stages` DB table.
+- **Stages**: 8 fixed production stages (Material → Torno → Armar → Resoldar → Pulir → Pintar → Ensamblar → Empacar; cumulative % 10/20/40/50/70/80/90/100). Defined as constants in `calculations.ts` as `DEFAULT_STAGES`, also stored in the `stages` DB table. Torno was added later with id 8, so ids are NOT process order: always sort stages by `display_order` / `displayOrder`, never by id.
 - **Settings**: single-row `settings` table with production parameters (labor factor, worker count, daily hours, etc.) and the factory floor password hash.
 - **Workers**: factory floor operarios, selected per session. Stage updates are attributed to the active worker.
 
@@ -120,6 +120,7 @@ The floor runs on a 2016 iPad (iPadOS 16.7, Chrome 103). Keep `/planta` light:
 6. `0031_reorder_production_queue.sql` — atomic queue order + reestimated date RPC; `0032` drops the old reorder RPC
 7. `0033_connectivity_events.sql` — connection log from the factory devices (see below); `0034` adds the `waiting` kind
 8. `0035_floor_offline.sql` — offline floor: `floor_commands` (sync log / idempotency), `floor_devices`, `command_id` on `stage_logs` and `machine_previo_events`
+9. `0039_torno_stage.sql` — Torno stage (id 8, display_order 2) with the new weights, `machine_stages` backfill for every machine, soft-deletes the old "Torno" extra activity
 
 New migrations: add a numbered file AND apply it to the online DB (Management API). Keep them idempotent and compatible with the deployed build until the next deploy.
 
