@@ -331,9 +331,12 @@ async function loadActivities(
     segments.sort((a, b) => new Date(a.started_at).getTime() - new Date(b.started_at).getTime());
     const first = segments[0];
     const last = segments[segments.length - 1];
+    // Unión de los tramos: con «Agregar máquina» los tramos nuevos traen más máquinas.
     const machines = new Map<string, number>();
-    for (const entry of first.work_session_machines ?? []) {
-      machines.set(entry.machine_id, entry.machines?.serial_number ?? 0);
+    for (const segment of segments) {
+      for (const entry of segment.work_session_machines ?? []) {
+        if (!machines.has(entry.machine_id)) machines.set(entry.machine_id, entry.machines?.serial_number ?? 0);
+      }
     }
     return {
       activityId: first.activity_id,

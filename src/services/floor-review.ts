@@ -38,6 +38,7 @@ type Payload = {
   completion?: number;
   received?: boolean;
   activityTypeIds?: string[];
+  minutes?: number;
 };
 
 /**
@@ -125,6 +126,7 @@ export async function listFloorReviewItems(): Promise<FloorReviewItem[]> {
       typeof payload.stageId === "number" ? stageName.get(payload.stageId) ?? `Etapa ${payload.stageId}` : null,
       ids.length ? ids.map((id) => `#${serial.get(id) ?? "?"}`).join(", ") : null,
       row.type === "stage.set" ? (payload.completion === 100 ? "hecha" : "pendiente") : null,
+      row.type === "session.manual" && typeof payload.minutes === "number" ? `${payload.minutes} min` : null,
       row.type === "previo.set_received" ? (payload.received ? "recibido" : "no recibido") : null,
     ].filter(Boolean);
 

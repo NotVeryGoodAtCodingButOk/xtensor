@@ -4,6 +4,7 @@ import {
   addDaysToDateKey,
   bogotaDateKey,
   effectiveWorkedMsByDay,
+  sessionWorkedMsByDay,
   weekdayOfDateKey,
   workIntervalsOfDay,
   type ShiftCalendar,
@@ -129,6 +130,42 @@ export function workedMinutesByDay(
 }
 
 /**
+ * Minutos que cuenta una sesión dentro de [startIso, endIso), por día de
+ * Bogotá: recortados a la jornada, salvo las de «Registrar tiempo»
+ * (`isManual`), que cuentan completas. Es lo que usan todos los reportes.
+ */
+export function sessionMinutesByDay(
+  session: Pick<LaborSessionInput, "workerId" | "isManual">,
+  startIso: string,
+  endIso: string,
+  shift: FactoryShift,
+  holidays: HolidaySet,
+): Map<string, number> {
+  const result = new Map<string, number>();
+  const byDayMs = sessionWorkedMsByDay(
+    new Date(startIso).getTime(),
+    new Date(endIso).getTime(),
+    shift,
+    toHolidaySet(holidays),
+    session.workerId,
+    session.isManual ?? false,
+  );
+  for (const [dateKey, ms] of byDayMs) result.set(dateKey, ms / 60_000);
+  return result;
+}
+
+/** Total de sessionMinutesByDay. */
+export function sessionMinutes(
+  session: Pick<LaborSessionInput, "workerId" | "isManual">,
+  startIso: string,
+  endIso: string,
+  shift: FactoryShift,
+  holidays: HolidaySet,
+): number {
+  return sumMapValues(sessionMinutesByDay(session, startIso, endIso, shift, holidays));
+}
+
+/**
  * Total minutes available in the factory shift on a given Bogota-local date
  * (0 on holidays/days off), net of breaks. With `workerId`, includes that
  * worker's "Alargar jornada" (their own, or the plant-wide one).
@@ -176,6 +213,8 @@ export type LaborSessionInput = {
   endedAt: string | null;
   endReason: "completed" | "paused" | null;
   machineIds: string[];
+  /** «Registrar tiempo»: cuenta completo, sin recortar a la jornada. */
+  isManual?: boolean;
 };
 
 export type LaborWorkerInput = {
@@ -958,7 +997,8 @@ type SessionAllocation = {
 
 /**
  * Recorta una sesión (al rango si viene, y a `now` si sigue abierta) a la
- * jornada de planta y la costea. null si no aporta minutos. Compartido por
+ * jornada de planta —salvo las de «Registrar tiempo», que cuentan completas— y
+ * la costea. null si no aporta minutos. Compartido por
  * summarizeLabor, summarizeMachineLabor y summarizeLaborByPeriod para que las
  * tres cifras siempre cuadren entre sí.
  */
@@ -979,7 +1019,7 @@ function allocateSession(
     return null;
   }
 
-  const minutesByDay = workedMinutesByDay(effectiveStart, effectiveEnd, context.shift, context.holidays, session.workerId);
+  const minutesByDay = sessionMinutesByDay(session, effectiveStart, effectiveEnd, context.shift, context.holidays);
   const minutes = sumMapValues(minutesByDay);
   if (minutes <= 0) {
     return null;

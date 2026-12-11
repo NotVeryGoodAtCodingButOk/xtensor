@@ -7,7 +7,7 @@
  * Sin React ni Supabase: se prueba directo en tests/unit/floor-state.test.ts.
  */
 import { classifyStageRevert } from "@/services/stage-revert";
-import type { FloorCommand, FloorCommandOf } from "@/lib/floor/commands";
+import { MANUAL_MAX_MINUTES, type FloorCommand, type FloorCommandOf } from "@/lib/floor/commands";
 import { closedWorkedMs, toTimeCalendar, type FloorTimeCalendar } from "@/lib/floor/timer";
 import type {
   FloorActivity,
@@ -109,6 +109,10 @@ export function applyCommand(state: FloorState, command: FloorCommand): ApplyRes
       return closeOpenSegment(state, command, "completed");
     case "session.resume":
       return resume(state, command);
+    case "session.add_machines":
+      return addMachines(state, command);
+    case "session.manual":
+      return manual(state, command);
     case "activity.finish_paused":
       return finishPaused(state, command);
     case "stage.set":
@@ -143,6 +147,22 @@ export function otherActiveOnStage(
       isOpen(activity) &&
       activity.machineIds.some((id) => machineIds.includes(id)),
   );
+}
+
+/**
+ * Las máquinas de la lista que se pueden cerrar en esta etapa: aquellas donde
+ * ningún otro operario tiene el cronómetro corriendo. Se decide por máquina:
+ * si A trabaja [m1, m2] y B solo m2, cuando A termina se cierra m1 y m2 queda
+ * abierta hasta que termine B.
+ */
+export function machinesFreeToClose(
+  state: FloorState,
+  workerId: string,
+  stageId: number,
+  machineIds: string[],
+): string[] {
+  const busy = new Set(otherActiveOnStage(state, workerId, stageId, machineIds).flatMap((activity) => activity.machineIds));
+  return unique(machineIds).filter((id) => !busy.has(id));
 }
 
 /**
@@ -186,6 +206,18 @@ export function pausedActivitiesOf(state: FloorState, workerId: string): FloorAc
     if (!latestByWork.has(key)) latestByWork.set(key, activity);
   }
   return [...latestByWork.values()];
+}
+
+/**
+ * Máquinas que se pueden sumar a la etapa que corre: en producción, con esa
+ * etapa pendiente y que no estén ya en el cronómetro. En el orden de la cola.
+ */
+export function machinesToAdd(state: FloorState, activity: FloorActivity): FloorMachine[] {
+  if (activity.kind !== "stage" || activity.stageId === null) return [];
+  const stageId = activity.stageId;
+  return machinesInProduction(state).filter(
+    (machine) => !activity.machineIds.includes(machine.id) && canAddMachine(state, machine.id, stageId),
+  );
 }
 
 export function stageName(state: FloorState, stageId: number | null): string | null {
@@ -312,14 +344,12 @@ function closeOpenSegment(
     return ok(replaceActivity(state, { ...activity, segments }));
   }
 
-  // Terminar: la actividad sale de la lista. La etapa queda hecha en sus máquinas
-  // solo si no hay otro operario trabajando en ella (el último en terminar la cierra).
+  // Terminar: la actividad sale de la lista. La etapa queda hecha en cada máquina
+  // donde no hay otro operario trabajando en ella (el último en terminar la cierra).
   const withoutActivity = removeActivity(state, activity.activityId);
   if (activity.kind !== "stage" || activity.stageId === null) return ok(withoutActivity);
-  if (otherActiveOnStage(withoutActivity, workerId, activity.stageId, activity.machineIds).length > 0) {
-    return ok(withoutActivity);
-  }
-  return completeStage(withoutActivity, activity.machineIds, activity.stageId, command.at);
+  const free = machinesFreeToClose(withoutActivity, workerId, activity.stageId, activity.machineIds);
+  return completeStage(withoutActivity, free, activity.stageId, command.at);
 }
 
 function resume(state: FloorState, command: FloorCommandOf<"session.resume">): ApplyResult {
@@ -344,6 +374,70 @@ function resume(state: FloorState, command: FloorCommandOf<"session.resume">): A
   );
 }
 
+/**
+ * Agregar máquinas sin pausar: el tramo abierto se cierra en el toque y sigue
+ * uno nuevo con la unión de máquinas. Así el tiempo de antes queda en las
+ * máquinas de antes y el de después se reparte entre todas (como los reportes
+ * reparten cada tramo). Igual que el servidor, una máquina que ya no se puede
+ * agregar se salta y el cronómetro sigue con las demás.
+ */
+function addMachines(state: FloorState, command: FloorCommandOf<"session.add_machines">): ApplyResult {
+  const { workerId, sessionId, activityId } = command.payload;
+  const activity = state.activities.find(
+    (candidate) => candidate.activityId === activityId && candidate.workerId === workerId,
+  );
+  if (!activity) return fail("Esta sesión ya fue cerrada.");
+  // El snapshot ya trae el tramo nuevo: el comando ya está aplicado.
+  if (activity.segments.some((segment) => segment.id === sessionId)) return ok(state);
+
+  const open = activity.segments.find((segment) => segment.endedAt === null);
+  if (!open) return fail("Esta sesión ya fue cerrada.");
+  if (activity.kind !== "stage" || activity.stageId === null) return fail("Solo se agregan máquinas a una etapa.");
+
+  const requested = unique(command.payload.machineIds).filter((id) => !activity.machineIds.includes(id));
+  if (requested.length === 0) return fail("Esas máquinas ya están en el cronómetro.");
+  const stageId = activity.stageId;
+  const added = requested.filter((id) => canAddMachine(state, id, stageId));
+
+  const at = Math.max(command.at, open.startedAt);
+  return ok(
+    replaceActivity(state, {
+      ...activity,
+      machineIds: [...activity.machineIds, ...added],
+      machineSerials: [...activity.machineSerials, ...added.map((id) => state.machines[id].serial)],
+      segments: [
+        ...activity.segments.map<FloorSegment>((segment) =>
+          segment.id === open.id ? { ...segment, endedAt: at, endReason: "paused" } : segment,
+        ),
+        { id: sessionId, startedAt: at, endedAt: null, endReason: null },
+      ],
+    }),
+  );
+}
+
+/**
+ * «Registrar tiempo»: el tiempo es una sesión ya cerrada (el iPad no la
+ * muestra), así que aquí solo se marca la etapa con la regla del último
+ * operario. Se permite con un cronómetro corriendo (es un intervalo pasado):
+ * ese cronómetro sigue igual. Si es el propio operario quien tiene corriendo
+ * esa misma etapa en esa máquina, la etapa tampoco se cierra (la cierra su Terminar).
+ */
+function manual(state: FloorState, command: FloorCommandOf<"session.manual">): ApplyResult {
+  const { workerId, machineId, stageId, minutes } = command.payload;
+  if (!hasWorker(state, workerId)) return fail("Selecciona un operario para continuar.");
+  if (!Number.isInteger(minutes) || minutes <= 0 || minutes > MANUAL_MAX_MINUTES) {
+    return fail("Escoge cuánto tiempo trabajaste.");
+  }
+  const machine = state.machines[machineId];
+  if (!machine || !machine.stages[stageId]) return fail("Esa etapa no existe en la máquina.");
+  if (machine.status !== "in_production") return fail("La máquina ya no está en producción.");
+
+  const own = openActivityOf(state, workerId);
+  const ownRunsIt = own?.kind === "stage" && own.stageId === stageId && own.machineIds.includes(machineId);
+  if (ownRunsIt) return ok(state);
+  return completeStage(state, machinesFreeToClose(state, workerId, stageId, [machineId]), stageId, command.at);
+}
+
 function finishPaused(state: FloorState, command: FloorCommandOf<"activity.finish_paused">): ApplyResult {
   const { workerId, activityId } = command.payload;
   const activity = state.activities.find(
@@ -355,10 +449,8 @@ function finishPaused(state: FloorState, command: FloorCommandOf<"activity.finis
   }
 
   const withoutActivity = removeActivity(state, activityId);
-  if (otherActiveOnStage(withoutActivity, workerId, activity.stageId, activity.machineIds).length > 0) {
-    return ok(withoutActivity);
-  }
-  return completeStage(withoutActivity, activity.machineIds, activity.stageId, command.at);
+  const free = machinesFreeToClose(withoutActivity, workerId, activity.stageId, activity.machineIds);
+  return completeStage(withoutActivity, free, activity.stageId, command.at);
 }
 
 function setStage(state: FloorState, command: FloorCommandOf<"stage.set">): ApplyResult {
@@ -430,6 +522,12 @@ function completeStage(state: FloorState, machineIds: string[], stageId: number,
     next = replaceMachine(next, updated);
   }
   return ok(next, { finishedMachineIds });
+}
+
+function canAddMachine(state: FloorState, machineId: string, stageId: number) {
+  const machine = state.machines[machineId];
+  const progress = machine?.stages[stageId];
+  return Boolean(machine && progress && machine.status === "in_production" && progress.completion !== 100);
 }
 
 function withStage(

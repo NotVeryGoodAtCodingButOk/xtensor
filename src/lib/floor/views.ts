@@ -6,6 +6,7 @@ import { describeOpenSession } from "@/lib/work-session-ui";
 import {
   activityTypeNames,
   closedSegmentsMs,
+  machinesToAdd,
   openActivityOf,
   otherActiveOnStage,
   pausedActivitiesOf,
@@ -16,6 +17,9 @@ import type { FloorTimeCalendar } from "@/lib/floor/timer";
 import type { FloorActivity } from "@/lib/floor/types";
 
 export type FloorSessionMachine = { id: string; serialNumber: number };
+
+/** Máquina que se puede sumar al cronómetro que corre («Agregar máquina»). */
+export type FloorAddableMachine = { id: string; serialNumber: number; name: string; client: string };
 
 /** La sesión abierta del operario, como la pinta la barra "En curso" y la tarjeta de etapa. */
 export type FloorSessionView = {
@@ -36,6 +40,8 @@ export type FloorSessionView = {
   workerId: string;
   /** Jornada para que el cronómetro se congele en pausas y fuera de turno (null = reloj corrido). */
   calendar: FloorTimeCalendar | null;
+  /** En producción, con la misma etapa pendiente y fuera del cronómetro (vacío si no es una etapa). */
+  addableMachines: FloorAddableMachine[];
 };
 
 export type FloorPausedView = {
@@ -67,6 +73,12 @@ export function openSessionView(state: FloorState, workerId: string): FloorSessi
     machines: sessionMachines(activity),
     workerId: activity.workerId,
     calendar: state.timeCalendar,
+    addableMachines: machinesToAdd(state, activity).map((machine) => ({
+      id: machine.id,
+      serialNumber: machine.serial,
+      name: machine.name,
+      client: machine.client,
+    })),
   };
 }
 
