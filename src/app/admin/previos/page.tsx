@@ -53,7 +53,7 @@ export default async function PreviosPage({
         <div>
           <p className="xt-eyebrow">Administración</p>
           <h1 className="text-3xl font-bold">Previos</h1>
-          <p className="text-sm text-[var(--xt-steel)]">Revisión de cotizaciones y seguimiento de materiales.</p>
+          <p className="text-sm text-[var(--xt-steel)]">Revisión de seriales y seguimiento de materiales.</p>
         </div>
         <div className="flex items-center gap-2">
           <ActionTooltip text="Crea una nueva máquina manualmente en previos.">

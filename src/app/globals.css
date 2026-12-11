@@ -2242,7 +2242,7 @@ select {
   padding: 0.6rem 1.2rem;
 }
 
-/* Tablero de máquinas: nombre y cotización son lo que el operario busca, van grandes. */
+/* Tablero de máquinas: nombre y serial son lo que el operario busca, van grandes. */
 .xt-machine-card-quote {
   display: flex;
   min-width: 0;

@@ -17,7 +17,7 @@ import type {
 } from "@/types/labor-report";
 
 /**
- * Estadísticas → Máquinas: horas de toda la vida por cotización y por tipo
+ * Estadísticas → Máquinas: horas de toda la vida por serial y por tipo
  * de máquina, con % MO esperado (catálogo) vs. real (costo hora de cada
  * operario ÷ venta). Componentes de presentación; la página arma los datos
  * con getMachineLaborReport.
@@ -109,7 +109,7 @@ export function MachineLaborKpis({ totals }: { totals: MachineLaborReport["total
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <MetricCard
         icon={Wrench}
-        eyebrow="Cotizaciones"
+        eyebrow="Seriales"
         title="Máquinas"
         value={String(totals.machineCount)}
         detail="Máquinas que entran en el reporte con los filtros elegidos."

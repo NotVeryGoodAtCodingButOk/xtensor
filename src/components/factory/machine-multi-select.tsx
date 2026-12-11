@@ -61,7 +61,7 @@ export function MachineMultiSelect({
                     <p className="truncate text-sm font-bold text-[var(--xt-black)]">{machine.equipmentName}</p>
                     <p className="truncate text-sm font-bold text-[var(--xt-black)]">{machine.clientName}</p>
                     <p className="flex min-w-0 items-baseline gap-1.5 text-sm font-bold text-[var(--xt-black)]">
-                      <span className="xt-eyebrow shrink-0 text-[0.625rem] leading-none">Cotización</span>
+                      <span className="xt-eyebrow shrink-0 text-[0.625rem] leading-none">Serial</span>
                       <span className="truncate">{machine.serialNumber}</span>
                     </p>
                   </div>

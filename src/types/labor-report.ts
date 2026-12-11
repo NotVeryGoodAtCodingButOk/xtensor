@@ -48,7 +48,7 @@ export type MachineLaborFilters = {
   equipo: string | null;
 };
 
-/** Una fila por máquina (cotización/serial) en la pestaña Estadísticas → Máquinas. */
+/** Una fila por máquina (serial) en la pestaña Estadísticas → Máquinas. */
 export type MachineLaborRow = {
   machineId: string;
   serialNumber: number;
@@ -216,16 +216,16 @@ export type MachineTimeStage = {
   reprocessHours: number;
 };
 
-/** Una fila por cotización en Estadísticas → Tiempo: horas por etapa, en orden de proceso. */
+/** Una fila por serial en Estadísticas → Tiempo: horas por etapa, en orden de proceso. */
 export type MachineTimeRow = MachineLaborRow & {
   byStage: MachineTimeStage[];
 };
 
 export type MachineTimeReport = {
   filters: MachineLaborFilters;
-  /** Solo las cotizaciones con al menos un minuto de producción registrado. */
+  /** Solo los seriales con al menos un minuto de producción registrado. */
   machines: MachineTimeRow[];
-  /** Cotizaciones del filtro sin cronómetros de etapa (o con menos de un minuto). */
+  /** Seriales del filtro sin cronómetros de etapa (o con menos de un minuto). */
   withoutTimersCount: number;
   trackingSince: string | null;
 };

@@ -42,7 +42,7 @@ export function MachineCardGrid({
             <div className="xt-machine-card-heading flex items-start justify-between gap-3">
               <div className="xt-machine-card-fields grid gap-1 min-w-0 flex-1">
                 <p className="xt-machine-card-quote">
-                  <span className="xt-eyebrow shrink-0">Cotización</span>
+                  <span className="xt-eyebrow shrink-0">Serial</span>
                   <span className="xt-machine-card-quote-number">{machine.serial}</span>
                 </p>
                 <p className="xt-machine-card-name">{machine.name}</p>
