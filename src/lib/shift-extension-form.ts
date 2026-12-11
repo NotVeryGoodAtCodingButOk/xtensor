@@ -1,13 +1,41 @@
 /**
- * Ayudas puras de la tarjeta "Alargar jornada de hoy" (/admin/operarios):
+ * Ayudas puras de la tarjeta "Alargar o recortar jornada" (/admin/operarios):
  * leer los minutos del formulario y escribir "+1 h 30" / "hasta 17:30".
  */
 
-/** Botones rápidos, en minutos. */
+import { ABSENT_MINUTES } from "@/lib/shift-time";
+
+/** Botones rápidos para alargar, en minutos. */
 export const EXTENSION_PRESETS = [30, 60, 90, 120, 180] as const;
+
+/** Botones rápidos para recortar, en minutos. */
+export const SHORTEN_PRESETS = [60, 120, 240] as const;
 
 /** Valor del botón "No extender" (solo por operario). */
 export const NO_EXTENSION_VALUE = "none";
+
+/** Valor del botón "No vino" / "Día completo" (recorta toda la jornada). */
+export const ABSENT_VALUE = "absent";
+
+/**
+ * Recorte pedido, como número negativo: un botón rápido, el campo libre
+ * (h:min) o "No vino" (ABSENT_MINUTES). Recortar toda la jornada o más también
+ * es "No vino". null si no es válido.
+ */
+export function parseShortenMinutes(
+  input: { minutes?: string | null; hours?: string | null; mins?: string | null },
+  shiftMinutes: number,
+): number | null {
+  if (input.minutes === ABSENT_VALUE) return ABSENT_MINUTES;
+  const minutes = parseExtensionMinutes({ ...input }, 24 * 60 - 1);
+  if (minutes === null) return null;
+  return minutes >= shiftMinutes ? ABSENT_MINUTES : -minutes;
+}
+
+/** Un recorte que se come toda la jornada de ese día ("No vino"). */
+export function isFullDayShorten(minutes: number, shiftMinutes: number): boolean {
+  return minutes < 0 && -minutes >= shiftMinutes;
+}
 
 /**
  * Minutos pedidos: un botón rápido (`minutes` = "60"), el campo libre
@@ -47,4 +75,22 @@ export function clockAfter(hhmm: string, extraMinutes: number): string {
   const [hours, minutes] = hhmm.split(":").map(Number);
   const total = hours * 60 + minutes + extraMinutes;
   return `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+/** Hasta cuántos días atrás / adelante se puede ajustar una jornada. */
+export const ADJUST_DAYS_BACK = 120;
+export const ADJUST_DAYS_AHEAD = 60;
+
+/**
+ * La fecha a ajustar ("yyyy-MM-dd"), si es real y está dentro de la ventana
+ * alrededor de `today`; vacía = hoy. null si no vale.
+ */
+export function resolveAdjustDate(raw: string | null | undefined, today: string): string | null {
+  const value = raw?.trim() ?? "";
+  if (value === "") return today;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return null;
+  const days = Math.round((date.getTime() - new Date(`${today}T00:00:00Z`).getTime()) / 86_400_000);
+  return days >= -ADJUST_DAYS_BACK && days <= ADJUST_DAYS_AHEAD ? value : null;
 }

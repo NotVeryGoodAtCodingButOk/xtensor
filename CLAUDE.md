@@ -120,7 +120,8 @@ The floor runs on a 2016 iPad (iPadOS 16.7, Chrome 103). Keep `/planta` light:
 6. `0031_reorder_production_queue.sql` — atomic queue order + reestimated date RPC; `0032` drops the old reorder RPC
 7. `0033_connectivity_events.sql` — connection log from the factory devices (see below); `0034` adds the `waiting` kind
 8. `0035_floor_offline.sql` — offline floor: `floor_commands` (sync log / idempotency), `floor_devices`, `command_id` on `stage_logs` and `machine_previo_events`
-9. `0039_torno_stage.sql` — Torno stage (id 8, display_order 2) with the new weights, `machine_stages` backfill for every machine, soft-deletes the old "Torno" extra activity
+9. `0038_shift_extensions.sql` + `0041_shift_adjustments_shorten.sql` — "Alargar o recortar jornada" (`/admin/operarios`, any day ±window). Positive minutes move the timers' close; negative (permiso, "No vino" = -1440) only lower available hours in Estadísticas, never recorded time (`ShiftWindowMode` "timer" vs "available" in `shift-time.ts`; the iPad only gets `timerExtensions`)
+10. `0039_torno_stage.sql` — Torno stage (id 8, display_order 2) with the new weights, `machine_stages` backfill for every machine, soft-deletes the old "Torno" extra activity
 
 New migrations: add a numbered file AND apply it to the online DB (Management API). Keep them idempotent and compatible with the deployed build until the next deploy.
 

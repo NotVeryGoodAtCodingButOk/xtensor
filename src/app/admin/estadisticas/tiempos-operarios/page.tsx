@@ -117,7 +117,7 @@ export default async function WorkerTimePage({ searchParams }: { searchParams: P
           </CardHeader>
           <CardContent className="grid gap-4">
             <p className="text-sm text-[var(--xt-steel)]">
-              100% = horas de turno del periodo hasta hoy, sin pausas ni festivos, más extensiones.
+              100% = horas de turno del periodo hasta hoy, sin pausas ni festivos, más lo alargado y menos lo recortado (permisos, «No vino»).
             </p>
             <TimeLegend activities />
             <TimeBarList

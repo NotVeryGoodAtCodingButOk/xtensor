@@ -1,8 +1,9 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { toActiveShiftExtensions, type ShiftExtension } from "@/lib/shift-time";
 
-// "Alargar jornada" (tabla shift_extensions). Solo se escribe desde el admin;
-// los reportes y el snapshot del iPad leen las vigentes (no canceladas).
+// "Alargar o recortar jornada" (tabla shift_extensions; negativo = recorte).
+// Solo se escribe desde el admin; los reportes y el snapshot del iPad leen las
+// vigentes (no canceladas).
 
 export type ShiftExtensionRow = {
   id: string;
@@ -20,6 +21,11 @@ export async function listActiveShiftExtensions(fromDate?: string): Promise<Shif
 /** Vigentes de un día, con id para cancelarlas desde el admin. */
 export async function listShiftExtensionsForDate(workDate: string): Promise<ShiftExtensionRow[]> {
   return listActiveRows({ from: workDate, to: workDate });
+}
+
+/** Vigentes entre dos fechas (incluidas), con id. */
+export async function listShiftExtensionsBetween(from: string, to: string): Promise<ShiftExtensionRow[]> {
+  return listActiveRows({ from, to });
 }
 
 /**
@@ -46,11 +52,11 @@ export async function setShiftExtension(input: { workDate: string; workerId: str
     extra_minutes: input.extraMinutes,
   });
   if (error) {
-    throw new Error(`No se pudo alargar la jornada: ${error.message}`);
+    throw new Error(`No se pudo ajustar la jornada: ${error.message}`);
   }
 }
 
-/** Cancela una extensión vigente del día (no toca las de otros días). */
+/** Cancela un ajuste vigente de ese día (no toca los de otros días). */
 export async function cancelShiftExtension(id: string, workDate: string) {
   const supabase = createSupabaseAdminClient();
   const { error } = await supabase
