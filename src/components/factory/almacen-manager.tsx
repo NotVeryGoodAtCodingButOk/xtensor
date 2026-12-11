@@ -95,7 +95,7 @@ export function AlmacenManager({
   const previoColumns = useMemo(() => buildPrevioColumns(machines), [machines]);
   const columnIds = useMemo(() => new Set(previoColumns.map((col) => col.id)), [previoColumns]);
   const [search, setSearch] = useState("");
-  const [pendingOnly, setPendingOnly] = useState(false);
+  const [pendingOnly, setPendingOnly] = useState(true);
 
   // Only machines that actually need one of the four warehouse previos.
   const relevantMachines = useMemo(
