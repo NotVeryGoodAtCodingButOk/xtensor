@@ -1,6 +1,7 @@
 import { DEFAULT_STAGES } from "@/services/calculations";
 import { getLaborDashboard, type LaborRange } from "@/services/labor-dashboard";
-import { workedMinutes, type FactoryShift, type HolidaySet, type LaborSummary } from "@/services/labor-time";
+import { effectiveWorkedMsByDay } from "@/lib/shift-time";
+import { type FactoryShift, type HolidaySet, type LaborSummary } from "@/services/labor-time";
 
 // Estadísticas → Tiempos operarios: en qué se le fue el tiempo a cada operario
 // dentro de un rango (horas por etapa + actividades sin etapa). Sale del mismo
@@ -35,7 +36,8 @@ export type WorkerTimeRow = {
   /**
    * Horas que el operario podía registrar en el rango, de su inicio hasta
    * ahora (y desde que se creó): jornada neta de pausas, sin festivos ni días
-   * libres, más sus extensiones. Es el 100% de la barra.
+   * libres, más lo que se le alargó y menos lo que se le recortó (permisos,
+   * incapacidades, "No vino"). Es el 100% de la barra.
    */
   referenceHours: number;
 };
@@ -59,8 +61,8 @@ export async function getWorkerTimeReport(range: LaborRange): Promise<WorkerTime
 /**
  * Minutos que un operario podía trabajar en el rango: de max(inicio, creación)
  * a min(fin, ahora), según la jornada de planta (pausas, festivos, sábado) y
- * las extensiones de `shift.extensions` (la del operario, incluso 0 = "No
- * extender", gana a la de toda la planta).
+ * los ajustes de `shift.extensions` (alargar suma, recortar resta desde el
+ * cierre; el del operario, incluso 0 = "No extender", gana al de la planta).
  */
 export function availableMinutesInRange(
   range: Pick<LaborRange, "startIso" | "endIso">,
@@ -76,7 +78,10 @@ export function availableMinutesInRange(
   );
   const endMs = Math.min(new Date(range.endIso).getTime(), now.getTime());
   if (!(endMs > startMs)) return 0;
-  return workedMinutes(new Date(startMs).toISOString(), new Date(endMs).toISOString(), shift, holidays, workerId);
+  const holidaySet = holidays instanceof Set ? holidays : new Set(holidays.map((holiday) => holiday.date));
+  let ms = 0;
+  for (const dayMs of effectiveWorkedMsByDay(startMs, endMs, shift, holidaySet, workerId, "available").values()) ms += dayMs;
+  return ms / 60_000;
 }
 
 /** Una fila por operario con al menos un minuto registrado, de más a menos horas. */

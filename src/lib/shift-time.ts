@@ -16,12 +16,28 @@ const DAY_MS = 24 * 60 * 60_000;
 export type ShiftBreakSpec = { start: string; minutes: number };
 
 /**
- * Minutos extra después del cierre de un día. `workerId` null = toda la
- * planta; una fila del operario para esa fecha reemplaza la de la planta, y
- * con 0 ("No extender") ese operario cierra a la hora normal aunque la planta
- * se alargue. Solo se pasan las vigentes (no canceladas).
+ * Ajuste de la jornada de un día ("Alargar o recortar jornada"). `workerId`
+ * null = toda la planta; una fila del operario para esa fecha reemplaza la de
+ * la planta, y con 0 ("No extender") ese operario cierra a la hora normal
+ * aunque la planta se alargue. Solo se pasan las vigentes (no canceladas).
+ *
+ * - `extraMinutes` > 0 (alargar): los cronómetros siguen hasta el nuevo cierre
+ *   y las horas disponibles suben.
+ * - `extraMinutes` < 0 (recortar: permiso, incapacidad, no vino): solo bajan las
+ *   horas disponibles del día (el 100% de Estadísticas), quitadas del final de
+ *   la jornada. NO recorta los cronómetros: el tiempo trabajado siempre cuenta.
+ *   `ABSENT_MINUTES` = no vino (día completo).
  */
 export type ShiftExtension = { date: string; workerId: string | null; extraMinutes: number };
+
+/** Recorte de un día completo ("No vino"): más que cualquier jornada. */
+export const ABSENT_MINUTES = -1440;
+
+/**
+ * "timer": el tramo en que corren los cronómetros (solo alargar cuenta).
+ * "available": las horas que el operario podía registrar (alargar y recortar).
+ */
+export type ShiftWindowMode = "timer" | "available";
 
 export type ShiftCalendar = {
   start: string; // "HH:mm"
@@ -55,6 +71,15 @@ export function maxExtensionMinutes(dateKey: string, shift: ShiftCalendar, holid
   return Math.floor((midnight - window.baseEnd) / 60_000) - 1;
 }
 
+/**
+ * Minutos de la jornada normal de ese día (inicio a cierre, con pausas): lo
+ * más que se puede recortar. null si ese día no hay jornada.
+ */
+export function shiftLengthMinutes(dateKey: string, shift: ShiftCalendar, holidays: Set<string>): number | null {
+  const window = shiftWindowOfDay(dateKey, { ...shift, extensions: [] }, holidays, null);
+  return window ? Math.round((window.baseEnd - window.start) / 60_000) : null;
+}
+
 /** "yyyy-MM-dd" del día de Bogotá que contiene `ms`. */
 export function bogotaDateKey(ms: number): string {
   return new Date(ms - BOGOTA_UTC_OFFSET_MS).toISOString().slice(0, 10);
@@ -83,14 +108,36 @@ export function addDaysToDateKey(dateKey: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
-/** Planta: más de 0 minutos. Operario: 0 o más (0 = "No extender"). */
+/**
+ * Entre un día completo de recorte y un día de alargue. La planta no usa 0
+ * (sería "sin ajuste"); un operario sí (0 = "No extender").
+ */
 function isValidExtension(workerId: string | null, extraMinutes: number): boolean {
-  return Number.isFinite(extraMinutes) && (workerId === null ? extraMinutes > 0 : extraMinutes >= 0);
+  return (
+    Number.isInteger(extraMinutes) &&
+    extraMinutes >= ABSENT_MINUTES &&
+    extraMinutes < 1440 &&
+    (workerId !== null || extraMinutes !== 0)
+  );
 }
 
 /**
- * Minutos extra de `workerId` en `dateKey`: los suyos si tiene (aunque sean 0),
- * si no los de la planta, si no 0. Con varias filas del mismo alcance gana la última.
+ * Solo lo que necesitan los cronómetros del iPad: los recortes no los mueven,
+ * así que un recorte del operario queda como 0 (cierra a la hora normal aunque
+ * la planta se alargue) y uno de la planta se quita. Así un iPad con código
+ * viejo (que no conoce los negativos) da lo mismo que uno nuevo.
+ */
+export function timerExtensions(extensions: ShiftExtension[]): ShiftExtension[] {
+  return extensions
+    .filter((extension) => isValidExtension(extension.workerId, extension.extraMinutes))
+    .filter((extension) => extension.workerId !== null || extension.extraMinutes > 0)
+    .map((extension) => (extension.extraMinutes < 0 ? { ...extension, extraMinutes: 0 } : extension));
+}
+
+/**
+ * Ajuste de `workerId` en `dateKey` (negativo = recorte): el suyo si tiene
+ * (aunque sea 0), si no el de la planta, si no 0. Con varias filas del mismo
+ * alcance gana la última.
  */
 export function extensionMinutesFor(
   extensions: ShiftExtension[] | undefined,
@@ -108,12 +155,16 @@ export function extensionMinutesFor(
   return own ?? plant;
 }
 
-/** Inicio y cierre (con la extensión) del día; null si ese día no se trabaja. */
+/**
+ * Inicio y cierre (con el ajuste) del día; null si ese día no se trabaja (o,
+ * en modo "available", si el recorte se come toda la jornada).
+ */
 export function shiftWindowOfDay(
   dateKey: string,
   shift: ShiftCalendar,
   holidays: Set<string>,
   workerId: string | null,
+  mode: ShiftWindowMode = "timer",
 ): { start: number; baseEnd: number; end: number } | null {
   if (holidays.has(dateKey)) return null;
   const endTime = shift.endByWeekday[weekdayOfDateKey(dateKey)];
@@ -121,18 +172,21 @@ export function shiftWindowOfDay(
   const start = bogotaLocalToMs(dateKey, shift.start);
   const baseEnd = bogotaLocalToMs(dateKey, endTime);
   if (baseEnd <= start) return null;
-  const end = baseEnd + extensionMinutesFor(shift.extensions, dateKey, workerId) * 60_000;
+  const adjustment = extensionMinutesFor(shift.extensions, dateKey, workerId);
+  const end = baseEnd + (mode === "timer" ? Math.max(0, adjustment) : adjustment) * 60_000;
+  if (end <= start) return null;
   return { start, baseEnd, end };
 }
 
-/** Tramos de trabajo del día (jornada + extensión, sin las pausas), en epoch ms. */
+/** Tramos de trabajo del día (jornada + ajuste, sin las pausas), en epoch ms. */
 export function workIntervalsOfDay(
   dateKey: string,
   shift: ShiftCalendar,
   holidays: Set<string>,
   workerId: string | null,
+  mode: ShiftWindowMode = "timer",
 ): Array<[number, number]> {
-  const window = shiftWindowOfDay(dateKey, shift, holidays, workerId);
+  const window = shiftWindowOfDay(dateKey, shift, holidays, workerId, mode);
   if (!window) return [];
 
   const breaks: Array<[number, number]> = [];
@@ -164,6 +218,7 @@ export function effectiveWorkedMsByDay(
   shift: ShiftCalendar,
   holidays: Set<string>,
   workerId: string | null,
+  mode: ShiftWindowMode = "timer",
 ): Map<string, number> {
   const result = new Map<string, number>();
   if (!Number.isFinite(t0) || !Number.isFinite(t1) || t1 <= t0) return result;
@@ -172,7 +227,7 @@ export function effectiveWorkedMsByDay(
   // Un día antes por si una extensión larga pasa de medianoche.
   for (let dateKey = bogotaDateKey(t0 - DAY_MS); dateKey <= lastKey; dateKey = addDaysToDateKey(dateKey, 1)) {
     let ms = 0;
-    for (const [start, end] of workIntervalsOfDay(dateKey, shift, holidays, workerId)) {
+    for (const [start, end] of workIntervalsOfDay(dateKey, shift, holidays, workerId, mode)) {
       const overlap = Math.min(end, t1) - Math.max(start, t0);
       if (overlap > 0) ms += overlap;
     }

@@ -4,7 +4,10 @@ import {
   effectiveWorkedMs,
   extensionMinutesFor,
   maxExtensionMinutes,
+  ABSENT_MINUTES,
+  shiftLengthMinutes,
   shiftStateAt,
+  timerExtensions,
   toActiveShiftExtensions,
   type ShiftCalendar,
   type ShiftExtension,
@@ -157,6 +160,58 @@ describe("Alargar jornada", () => {
     expect(extensionMinutesFor(extensions, "2026-12-10", WORKER_B)).toBe(60);
     expect(extensionMinutesFor(extensions, "2026-12-10", null)).toBe(60);
     expect(extensionMinutesFor(extensions, "2026-12-11", WORKER_A)).toBe(0);
+  });
+});
+
+describe("Recortar jornada (permiso, incapacidad, no vino)", () => {
+  it("lowers the available minutes from the end of the day", () => {
+    const twoHours: ShiftExtension[] = [{ date: "2026-12-10", workerId: WORKER_A, extraMinutes: -120 }];
+    expect(availableShiftMinutes("2026-12-10", calendar(twoHours), holidays, WORKER_A)).toBe(525 - 120);
+    expect(availableShiftMinutes("2026-12-10", calendar(twoHours), holidays, WORKER_B)).toBe(525);
+    // "No vino": nada disponible ese día.
+    const absent: ShiftExtension[] = [{ date: "2026-12-10", workerId: WORKER_A, extraMinutes: ABSENT_MINUTES }];
+    expect(availableShiftMinutes("2026-12-10", calendar(absent), holidays, WORKER_A)).toBe(0);
+    // Recorte de la planta: baja a todos, salvo quien tenga su propio ajuste.
+    const plant: ShiftExtension[] = [
+      { date: "2026-12-10", workerId: null, extraMinutes: -240 },
+      { date: "2026-12-10", workerId: WORKER_A, extraMinutes: 0 },
+    ];
+    expect(availableShiftMinutes("2026-12-10", calendar(plant), holidays, WORKER_B)).toBe(525 - 240 + 30);
+    expect(availableShiftMinutes("2026-12-10", calendar(plant), holidays, WORKER_A)).toBe(525);
+  });
+
+  it("never cuts the timers: worked time still counts until the normal close", () => {
+    const extensions: ShiftExtension[] = [
+      { date: "2026-12-10", workerId: null, extraMinutes: 60 },
+      { date: "2026-12-10", workerId: WORKER_A, extraMinutes: ABSENT_MINUTES },
+    ];
+    // A tiene su recorte: no se le alarga, pero lo que registró cuenta hasta las 16:30.
+    expect(minutes("2026-12-10T07:00", "2026-12-10T18:00", extensions, WORKER_A)).toBe(525);
+    expect(minutes("2026-12-10T07:00", "2026-12-10T18:00", extensions, WORKER_B)).toBe(525 + 60);
+    expect(shiftStateAt(at("2026-12-10T10:00"), calendar(extensions), holidays, WORKER_A)).toEqual({ working: true });
+  });
+
+  it("the iPad gets the recortes as 'No extender' (worker) or not at all (plant)", () => {
+    expect(
+      timerExtensions([
+        { date: "2026-12-10", workerId: null, extraMinutes: -60 },
+        { date: "2026-12-10", workerId: WORKER_A, extraMinutes: ABSENT_MINUTES },
+        { date: "2026-12-10", workerId: WORKER_B, extraMinutes: 30 },
+      ]),
+    ).toEqual([
+      { date: "2026-12-10", workerId: WORKER_A, extraMinutes: 0 },
+      { date: "2026-12-10", workerId: WORKER_B, extraMinutes: 30 },
+    ]);
+  });
+
+  it("keeps negative rows as active and knows each day's length", () => {
+    expect(
+      toActiveShiftExtensions([{ workDate: "2026-12-10", workerId: WORKER_A, extraMinutes: -90, cancelledAt: null }]),
+    ).toEqual([{ date: "2026-12-10", workerId: WORKER_A, extraMinutes: -90 }]);
+    const shift = shiftFromSettings(settings);
+    expect(shiftLengthMinutes("2026-12-10", shift, holidays)).toBe(570);
+    expect(shiftLengthMinutes("2026-12-11", shift, holidays)).toBe(465);
+    expect(shiftLengthMinutes("2026-12-08", shift, holidays)).toBeNull();
   });
 });
 

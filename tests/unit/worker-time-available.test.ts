@@ -65,4 +65,25 @@ describe("availableMinutesInRange", () => {
     expect(availableMinutesInRange(week, now, shift, noHolidays, "w2")).toBe(hours(base + 2));
     expect(availableMinutesInRange(week, now, shift, noHolidays, "w3")).toBe(hours(base));
   });
+
+  it("subtracts recortes: a sick day ('No vino') and a short day", () => {
+    const now = new Date("2026-06-10T10:00:00-05:00");
+    const shift: FactoryShift = {
+      ...baseShift,
+      extensions: [
+        { date: "2026-06-02", workerId: "w1", extraMinutes: -1440 },
+        { date: "2026-06-03", workerId: "w1", extraMinutes: -1440 },
+        { date: "2026-06-04", workerId: "w1", extraMinutes: -120 },
+      ],
+    };
+    expect(availableMinutesInRange(week, now, shift, noHolidays, "w1")).toBe(hours(8 * 3 - 2 + 5));
+    expect(availableMinutesInRange(week, now, shift, noHolidays, "w2")).toBe(hours(8 * 5 + 5));
+  });
+
+  it("takes a partial recorte off the end of today, not off the morning", () => {
+    // Miércoles 10:00 con recorte de 2 h (sale a las 14:00): lleva 3 h disponibles, no 1 h.
+    const now = new Date("2026-06-03T10:00:00-05:00");
+    const shift: FactoryShift = { ...baseShift, extensions: [{ date: "2026-06-03", workerId: "w1", extraMinutes: -120 }] };
+    expect(availableMinutesInRange(week, now, shift, noHolidays, "w1")).toBe(hours(8 + 8 + 3));
+  });
 });

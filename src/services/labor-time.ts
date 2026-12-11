@@ -168,7 +168,8 @@ export function sessionMinutes(
 /**
  * Total minutes available in the factory shift on a given Bogota-local date
  * (0 on holidays/days off), net of breaks. With `workerId`, includes that
- * worker's "Alargar jornada" (their own, or the plant-wide one).
+ * worker's "Alargar o recortar jornada" (their own, or the plant-wide one):
+ * a recorte (permiso, no vino) lowers it, never the time they registered.
  */
 export function availableShiftMinutes(
   dateYmd: string,
@@ -177,7 +178,7 @@ export function availableShiftMinutes(
   workerId: string | null = null,
 ): number {
   let minutes = 0;
-  for (const [start, end] of workIntervalsOfDay(dateYmd, shift, toHolidaySet(holidays), workerId)) {
+  for (const [start, end] of workIntervalsOfDay(dateYmd, shift, toHolidaySet(holidays), workerId, "available")) {
     minutes += (end - start) / 60_000;
   }
   return minutes;

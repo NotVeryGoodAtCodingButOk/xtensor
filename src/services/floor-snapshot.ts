@@ -7,7 +7,7 @@ import {
   type FloorSnapshot,
 } from "@/lib/floor/types";
 import { isResumable } from "@/lib/floor/state";
-import { addDaysToDateKey, bogotaDateKey, type ShiftExtension } from "@/lib/shift-time";
+import { addDaysToDateKey, bogotaDateKey, timerExtensions, type ShiftExtension } from "@/lib/shift-time";
 import { listActivityTypes } from "@/services/activity-types";
 import { chunked, fetchAllPages } from "@/services/batching";
 import { listHolidays, listWorkers } from "@/services/catalog";
@@ -210,7 +210,10 @@ function calendarStartDate(activities: FloorActivity[], now: Date): string {
   return bogotaDateKey(earliest);
 }
 
-/** Jornada para los cronómetros del iPad: solo los festivos y extensiones de la ventana. */
+/**
+ * Jornada para los cronómetros del iPad: solo los festivos y extensiones de la
+ * ventana. Los recortes no llegan (no mueven los cronómetros; ver timerExtensions).
+ */
 export function buildFloorCalendar(input: {
   settings: Parameters<typeof shiftFromSettings>[0];
   holidays: string[];
@@ -221,7 +224,7 @@ export function buildFloorCalendar(input: {
   return {
     shift: shiftFromSettings(
       input.settings,
-      input.extensions.filter((extension) => extension.date >= input.from && extension.date <= input.to),
+      timerExtensions(input.extensions.filter((extension) => extension.date >= input.from && extension.date <= input.to)),
     ),
     holidays: input.holidays.filter((date) => date >= input.from && date <= input.to),
   };
