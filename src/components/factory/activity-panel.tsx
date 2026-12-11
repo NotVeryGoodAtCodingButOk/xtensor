@@ -17,10 +17,10 @@ const MACHINE_STATUS_LABEL: Record<FloorActivityMachineStatus, string> = {
 /**
  * Header control for logging time against something other than a production
  * stage: 5S, empaque/carga/instalación, arreglos de máquinas. The worker
- * picks one or several activities from the catálogo — the time is split
- * equally among them — and, when the activity allows it, the machines it was
- * done on. Iniciar cronómetro is disabled while they already have a session
- * open.
+ * picks ONE activity from the catálogo (tapping another replaces it) and,
+ * when the activity allows it, the machines it was done on. Iniciar
+ * cronómetro is disabled while they already have a session open. (El
+ * servidor sigue aceptando comandos viejos con varias actividades.)
  */
 export function ActivityPanel({
   workerId,
@@ -67,7 +67,8 @@ export function ActivityPanel({
   function toggleType(id: string) {
     setError(null);
     setSelectedTypeIds((current) => {
-      const next = current.includes(id) ? current.filter((existing) => existing !== id) : [...current, id];
+      // Una sola actividad a la vez: tocar otra reemplaza la anterior; tocar la misma la quita.
+      const next = current.includes(id) ? [] : [id];
       // Sin una actividad que lo permita, las máquinas escogidas ya no aplican.
       if (!activityTypes.some((type) => next.includes(type.id) && type.allowsMachine)) {
         setSelectedMachineIds([]);
@@ -84,7 +85,7 @@ export function ActivityPanel({
 
   function handleSubmit() {
     if (selectedTypeIds.length === 0) {
-      setError("Selecciona al menos una actividad.");
+      setError("Selecciona una actividad.");
       return;
     }
 
@@ -155,10 +156,6 @@ export function ActivityPanel({
                 })}
               </ul>
             )}
-
-            {selectedTypeIds.length > 1 ? (
-              <p className="xt-activity-note">El tiempo se reparte por igual entre las actividades marcadas.</p>
-            ) : null}
 
             {allowsMachine ? (
               <div className="xt-activity-machines">
