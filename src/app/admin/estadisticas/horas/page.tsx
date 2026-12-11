@@ -222,7 +222,7 @@ export default async function LaborStatisticsPage({
           <MetricCard
             icon={PauseCircle}
             eyebrow="Fuera de etapas"
-            title="Horas en actividades"
+            title="Horas en extras"
             value={formatHoursDecimal(summary.totals.otherMinutes)}
             detail="5S, empaque, carga, instalación y arreglos."
             formula="totals.otherMinutes"
@@ -312,7 +312,7 @@ export default async function LaborStatisticsPage({
                 "Jornada (h)",
                 "Máquinas (h)",
                 "Reproceso (h)",
-                "Actividades (h)",
+                "Extras (h)",
                 "Sin registrar (h)",
                 "Utilización %",
                 "Costo",
@@ -332,7 +332,7 @@ export default async function LaborStatisticsPage({
               Por máquina
             </CardTitle>
             <CardDescription>
-              Ordenadas por costo. El costo de actividades (arreglos, instalaciones) va aparte del de producción: es plata
+              Ordenadas por costo. El costo de extras (arreglos, instalaciones) va aparte del de producción: es plata
               real, pero no estaba en las horas estimadas, así que no entra en la desviación.
             </CardDescription>
           </CardHeader>
@@ -344,9 +344,9 @@ export default async function LaborStatisticsPage({
                 "Máquina",
                 "Horas-hombre",
                 "Reproceso (h)",
-                "Actividades (h)",
+                "Extras (h)",
                 "Costo producción",
-                "Costo actividades",
+                "Costo extras",
                 "Costo total",
                 "Horas estimadas",
                 "Desviación %",
@@ -373,25 +373,25 @@ export default async function LaborStatisticsPage({
           </CardHeader>
           <CardContent>
             <StatsTable
-              empty="No hay actividades registradas en este rango."
-              headers={["Actividad", "Horas", "Sesiones", "Operarios", "Costo"]}
+              empty="No hay extras registradas en este rango."
+              headers={["Extra", "Horas", "Sesiones", "Operarios", "Costo"]}
               rows={activityTypeRows}
             />
           </CardContent>
         </Card>
       </section>
 
-      {/* Detalle de actividades + Calidad de datos */}
+      {/* Detalle de extras + Calidad de datos */}
       <section className="mb-5 grid gap-5 xl:grid-cols-[1fr_1fr]">
         <Card>
           <CardHeader>
-            <CardTitle>Detalle de actividades</CardTitle>
+            <CardTitle>Detalle de extras</CardTitle>
             <CardDescription>Cada cronómetro capturado fuera de una etapa de producción.</CardDescription>
           </CardHeader>
           <CardContent>
             <StatsTable
-              empty="No hay actividades en este rango."
-              headers={["Operario", "Actividad", "Máquinas", "Inicio", "Horas"]}
+              empty="No hay extras en este rango."
+              headers={["Operario", "Extra", "Máquinas", "Inicio", "Horas"]}
               rows={otherActivityRows}
             />
           </CardContent>

@@ -159,7 +159,7 @@ export default async function WorkerLaborPage({
         <MetricCard
           icon={PauseCircle}
           eyebrow="Fuera de etapas"
-          title="Horas en actividades"
+          title="Horas en extras"
           value={formatHoursDecimal(worker.otherMinutes)}
           detail="5S, empaque, carga, instalación y arreglos."
           formula="byWorker.otherMinutes"
@@ -236,11 +236,11 @@ export default async function WorkerLaborPage({
 
         <Card>
           <CardHeader>
-            <CardTitle>Actividades</CardTitle>
+            <CardTitle>Extras</CardTitle>
             <CardDescription>Horas fuera de las etapas de producción.</CardDescription>
           </CardHeader>
           <CardContent>
-            <StatsTable empty="No registró actividades en este rango." headers={["Actividad", "Horas"]} rows={activityRows} />
+            <StatsTable empty="No registró extras en este rango." headers={["Extra", "Horas"]} rows={activityRows} />
           </CardContent>
         </Card>
       </section>

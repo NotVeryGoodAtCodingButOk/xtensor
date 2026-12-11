@@ -39,7 +39,7 @@ export function ActivityTypesManager({
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-[var(--xt-steel)]">
-          Lo que el operario ve en <strong>Actividades</strong> en la tablet de planta.
+          Lo que el operario ve en <strong>Extras</strong> en la tablet de planta.
         </p>
         <Button
           size="sm"
@@ -49,7 +49,7 @@ export function ActivityTypesManager({
           }}
         >
           <Plus className="h-4 w-4" />
-          Agregar actividad
+          Agregar extra
         </Button>
       </div>
 
@@ -58,7 +58,7 @@ export function ActivityTypesManager({
           action={addActivityTypeAction}
           className="flex flex-wrap items-center gap-2 border border-[var(--xt-yellow)] bg-[var(--xt-paper)] p-3"
         >
-          <Input name="name" placeholder="Nombre de la actividad" className="min-w-40 flex-1" autoFocus required />
+          <Input name="name" placeholder="Nombre del extra" className="min-w-40 flex-1" autoFocus required />
           <Input
             name="description"
             placeholder="Descripción (opcional)"

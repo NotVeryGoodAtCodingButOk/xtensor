@@ -52,7 +52,7 @@ function toBarRow(row: WorkerTimeRow, preset: LaborRangePreset): TimeBarRow {
       })),
       {
         key: "actividades",
-        label: "Actividades",
+        label: "Extras",
         hours: row.activityHours,
         color: ACTIVITY_COLOR,
         note: row.activities.map((activity) => `${activity.name} ${formatLaborHours(activity.hours)}`).join(", ") || undefined,
@@ -85,7 +85,7 @@ export default async function WorkerTimePage({ searchParams }: { searchParams: P
           <p className="xt-eyebrow">Administración</p>
           <h1 className="text-3xl font-bold">Tiempos operarios</h1>
           <p className="text-sm text-[var(--xt-steel)]">
-            En qué se le fue el tiempo a cada operario: horas por etapa y actividades, con los cronómetros de planta.
+            En qué se le fue el tiempo a cada operario: horas por etapa y extras, con los cronómetros de planta.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -107,7 +107,7 @@ export default async function WorkerTimePage({ searchParams }: { searchParams: P
                   Por operario · {range.label}
                 </CardTitle>
                 <CardDescription>
-                  Horas de jornada registradas (incluye reproceso). Actividades = 5S, empaque, carga, instalación,
+                  Horas de jornada registradas (incluye reproceso). Extras = 5S, empaque, carga, instalación,
                   arreglos y demás tiempo sin etapa. Pasa el cursor por un color para ver el detalle; toca un nombre para
                   ver su bitácora.
                 </CardDescription>

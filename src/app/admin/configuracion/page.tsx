@@ -122,7 +122,7 @@ export default async function SettingsPage({
         </Card>
         <Card id="actividades" className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Actividades de planta</CardTitle>
+            <CardTitle>Extras de planta</CardTitle>
           </CardHeader>
           <CardContent>
             <ActivityTypesManager activityTypes={activityTypes} usageById={activityUsage} />

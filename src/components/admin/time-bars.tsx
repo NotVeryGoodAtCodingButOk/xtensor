@@ -48,7 +48,7 @@ export function TimeLegend({ activities = false, marker = false }: { activities?
       {ORDERED_STAGES.map((stage) => (
         <LegendItem key={stage.id} color={STAGE_COLORS[stage.id]} label={stage.name} />
       ))}
-      {activities ? <LegendItem color={ACTIVITY_COLOR} label="Actividades" /> : null}
+      {activities ? <LegendItem color={ACTIVITY_COLOR} label="Extras" /> : null}
       {marker ? (
         <span className="inline-flex items-center gap-1.5 text-[var(--xt-steel)]">
           <span className="h-4 w-0.5 bg-[var(--xt-black)]" aria-hidden />

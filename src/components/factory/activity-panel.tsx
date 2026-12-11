@@ -85,7 +85,7 @@ export function ActivityPanel({
 
   function handleSubmit() {
     if (selectedTypeIds.length === 0) {
-      setError("Selecciona una actividad.");
+      setError("Selecciona un extra.");
       return;
     }
 
@@ -116,18 +116,18 @@ export function ActivityPanel({
         className={`xt-planta-nav-button ${navButtonClass}`}
         onClick={open}
       >
-        Actividades
+        Extras
       </Button>
 
       {isOpen ? (
-        <div className="xt-activity-overlay" role="dialog" aria-modal="true" aria-label="Actividades">
+        <div className="xt-activity-overlay" role="dialog" aria-modal="true" aria-label="Extras">
           <div className="xt-activity-panel">
-            <p className="xt-eyebrow">Actividades</p>
+            <p className="xt-eyebrow">Extras</p>
             <h2 className="xt-activity-title">¿Qué vas a hacer?</h2>
 
             {activityTypes.length === 0 ? (
               <p className="xt-activity-empty">
-                No hay actividades configuradas. Pídele al administrador que las cree en Configuración.
+                No hay extras configurados. Pídele al administrador que las cree en Configuración.
               </p>
             ) : (
               <ul className="xt-activity-options">
