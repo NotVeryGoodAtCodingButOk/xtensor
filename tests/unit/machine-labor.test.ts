@@ -217,8 +217,18 @@ describe("buildMachineLaborDetail", () => {
       now: new Date("2026-06-30T12:00:00-05:00"),
     });
 
-    // Pesos de DEFAULT_STAGES: 20/20/10/20/10/10/10 % de 100 h.
-    expect(detail.byStage.map((stage) => stage.expectedHours)).toEqual([20, 20, 10, 20, 10, 10, 10].map((hours) => expect.closeTo(hours, 6)));
+    // Pesos de DEFAULT_STAGES (Material, Torno, Armar … Empacar): 10/10/20/10/20/10/10/10 % de 100 h.
+    expect(detail.byStage.map((stage) => stage.stageName)).toEqual([
+      "Material",
+      "Torno",
+      "Armar",
+      "Resoldar",
+      "Pulir",
+      "Pintar",
+      "Ensamblar",
+      "Empacar",
+    ]);
+    expect(detail.byStage.map((stage) => stage.expectedHours)).toEqual([10, 10, 20, 10, 20, 10, 10, 10].map((hours) => expect.closeTo(hours, 6)));
     expect(detail.byStage.find((stage) => stage.stageId === 4)?.spentHours).toBeCloseTo(52.5 / 60, 6);
     expect(detail.byStage.find((stage) => stage.stageId === 1)?.spentHours).toBeCloseTo(1, 6);
 
@@ -309,7 +319,7 @@ describe("buildAttachedLaborSnapshots", () => {
 });
 
 describe("buildMachineTimeRow", () => {
-  it("lists the 7 stages in process order with their hours, including reprocess", () => {
+  it("lists the 8 stages in process order with their hours, including reprocess", () => {
     const totals = totalsFor([
       stageSession({ id: "a", stageId: 2, startedAt: "2026-06-02T13:00:00-05:00", endedAt: "2026-06-02T15:00:00-05:00" }),
       stageSession({
@@ -320,11 +330,13 @@ describe("buildMachineTimeRow", () => {
         endedAt: "2026-06-03T14:00:00-05:00",
       }),
       stageSession({ id: "c", stageId: 5, startedAt: "2026-06-04T13:00:00-05:00", endedAt: "2026-06-04T14:00:00-05:00" }),
+      stageSession({ id: "d", stageId: 8, startedAt: "2026-06-05T13:00:00-05:00", endedAt: "2026-06-05T14:30:00-05:00" }),
     ]);
     const row = buildMachineTimeRow(buildMachineLaborRow(machine(), totals, settings, TRACKING_SINCE), totals);
 
     expect(row.byStage.map((stage) => stage.stageName)).toEqual([
       "Material",
+      "Torno",
       "Armar",
       "Resoldar",
       "Pulir",
@@ -336,12 +348,13 @@ describe("buildMachineTimeRow", () => {
     expect(byId.get(2)?.hours).toBeCloseTo(3);
     expect(byId.get(2)?.reprocessHours).toBeCloseTo(1);
     expect(byId.get(5)?.hours).toBeCloseTo(1);
+    expect(byId.get(8)?.hours).toBeCloseTo(1.5);
     expect(row.byStage.reduce((sum, stage) => sum + stage.hours, 0)).toBeCloseTo(row.spentHours);
   });
 
   it("returns zero hours per stage when the machine has no timers", () => {
     const row = buildMachineTimeRow(buildMachineLaborRow(machine(), undefined, settings, TRACKING_SINCE), undefined);
-    expect(row.byStage).toHaveLength(7);
+    expect(row.byStage).toHaveLength(8);
     expect(row.byStage.every((stage) => stage.hours === 0 && stage.reprocessHours === 0)).toBe(true);
   });
 });

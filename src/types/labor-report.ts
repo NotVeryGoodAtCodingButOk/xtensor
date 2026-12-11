@@ -124,7 +124,7 @@ export type MachineLaborReport = {
 export type MachineLaborStageRow = {
   stageId: number;
   stageName: string;
-  /** budgetHours × peso de la etapa (DEFAULT_STAGES: 20/20/10/20/10/10/10 %). */
+  /** budgetHours × peso de la etapa (DEFAULT_STAGES: Material 10, Torno 10, Armar 20, Resoldar 10, Pulir 20, Pintar 10, Ensamblar 10, Empacar 10 %). */
   expectedHours: number;
   spentHours: number;
   reprocessHours: number;

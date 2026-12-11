@@ -52,14 +52,20 @@ export type QueueMachineCalculation = {
   accumulatedHours: number;
 };
 
+/**
+ * Etapas de producción en orden de proceso (display_order), con su % acumulado.
+ * Los ids no siguen el orden: Torno (id 8) se agregó después, entre Material y
+ * Armar (migración 0039). Ordenar siempre por displayOrder, nunca por id.
+ */
 export const DEFAULT_STAGES: StageDefinition[] = [
-  { id: 1, name: "Material", completionPercentage: 20, displayOrder: 1 },
-  { id: 2, name: "Armar", completionPercentage: 40, displayOrder: 2 },
-  { id: 3, name: "Resoldar", completionPercentage: 50, displayOrder: 3 },
-  { id: 4, name: "Pulir", completionPercentage: 70, displayOrder: 4 },
-  { id: 5, name: "Pintar", completionPercentage: 80, displayOrder: 5 },
-  { id: 6, name: "Ensamblar", completionPercentage: 90, displayOrder: 6 },
-  { id: 7, name: "Empacar", completionPercentage: 100, displayOrder: 7 },
+  { id: 1, name: "Material", completionPercentage: 10, displayOrder: 1 },
+  { id: 8, name: "Torno", completionPercentage: 20, displayOrder: 2 },
+  { id: 2, name: "Armar", completionPercentage: 40, displayOrder: 3 },
+  { id: 3, name: "Resoldar", completionPercentage: 50, displayOrder: 4 },
+  { id: 4, name: "Pulir", completionPercentage: 70, displayOrder: 5 },
+  { id: 5, name: "Pintar", completionPercentage: 80, displayOrder: 6 },
+  { id: 6, name: "Ensamblar", completionPercentage: 90, displayOrder: 7 },
+  { id: 7, name: "Empacar", completionPercentage: 100, displayOrder: 8 },
 ];
 
 export const DEFAULT_SETTINGS: ProductionSettings = {

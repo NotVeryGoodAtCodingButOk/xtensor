@@ -4,6 +4,7 @@ import {
   calculateMachines,
   changedQueueIds,
   FACTORY_BOARD_STATUSES,
+  mapMachineRow,
   normalizeMachineStatusFilter,
   planQueueReorder,
   planQueueReplan,
@@ -302,5 +303,73 @@ describe("planQueueReplan: salidas de la cola", () => {
 
     expect(plan.orderedIds).toEqual(["m1", "m3", "m4"]);
     expect(plan.reestimatedDates).toEqual({});
+  });
+});
+
+describe("stage order (Torno, id 8, after Material)", () => {
+  // Filas como las devuelve Supabase: en orden de id, Torno al final.
+  const stageRow = (stageId: number, completion: number, lastUpdatedAt: string | null) => {
+    const definition = DEFAULT_STAGES.find((stage) => stage.id === stageId)!;
+    return {
+      id: `ms-${stageId}`,
+      machine_id: "m1",
+      stage_id: stageId,
+      completion,
+      last_worker_id: null,
+      last_updated_at: lastUpdatedAt,
+      stages: {
+        id: stageId,
+        name: definition.name,
+        completion_percentage: definition.completionPercentage,
+        display_order: definition.displayOrder,
+      },
+      workers: null,
+    };
+  };
+  const row = {
+    ...Object.fromEntries(Object.entries(queueMachine("m1", 1)).map(([key]) => [key, null])),
+    id: "m1",
+    serial_number: 1,
+    client_id: "c1",
+    sale_price_cop: SALE_PRICE_140_HOURS,
+    promised_date: "2026-06-30",
+    order_position: 1,
+    status: "in_production",
+    clients: null,
+    colors: null,
+    equipment_catalog: null,
+    stage_logs: [],
+    machine_warranty_events: [],
+    machine_stages: [
+      stageRow(1, 100, "2026-06-01T10:00:00Z"),
+      stageRow(2, 100, "2026-06-03T10:00:00Z"),
+      stageRow(3, 0, null),
+      stageRow(4, 0, null),
+      stageRow(5, 0, null),
+      stageRow(6, 0, null),
+      stageRow(7, 0, null),
+      stageRow(8, 100, "2026-06-02T10:00:00Z"),
+    ],
+  } as unknown as Parameters<typeof mapMachineRow>[0];
+
+  it("maps machine stages in display order, not by id", () => {
+    expect(mapMachineRow(row).stages.map((stage) => stage.name)).toEqual([
+      "Material",
+      "Torno",
+      "Armar",
+      "Resoldar",
+      "Pulir",
+      "Pintar",
+      "Ensamblar",
+      "Empacar",
+    ]);
+  });
+
+  it("weights progress with Torno and takes the last completed stage in process order", () => {
+    const [calculated] = calculateMachines([mapMachineRow(row)], DEFAULT_SETTINGS, [], new Date(2026, 5, 1, 12));
+    // Material 10 + Torno 10 + Armar 20 = 40 %.
+    expect(calculated.progressPct).toBeCloseTo(0.4, 9);
+    // Armar (la más avanzada), no Torno aunque tenga el id más alto.
+    expect(calculated.lastCompletedStageAt).toBe("2026-06-03T10:00:00Z");
   });
 });

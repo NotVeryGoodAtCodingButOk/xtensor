@@ -4,13 +4,29 @@ import {
   budgetStatus,
   calculateProgressPct,
   calculateQueue,
+  DEFAULT_STAGES,
   estimateTotalHours,
   isBehindReestimate,
   resolveLaborFactor,
   type ProductionSettings,
+  type StageDefinition,
 } from "@/services/calculations";
 
 const settings = fixture.settings as ProductionSettings;
+
+/**
+ * Las 7 etapas del Excel de mayo 2026 (antes de Torno, migración 0039), con sus
+ * pesos de entonces. El fixture trae stageIds 1–7 con estos umbrales.
+ */
+const EXCEL_STAGES: StageDefinition[] = [
+  { id: 1, name: "Material", completionPercentage: 20, displayOrder: 1 },
+  { id: 2, name: "Armar", completionPercentage: 40, displayOrder: 2 },
+  { id: 3, name: "Resoldar", completionPercentage: 50, displayOrder: 3 },
+  { id: 4, name: "Pulir", completionPercentage: 70, displayOrder: 4 },
+  { id: 5, name: "Pintar", completionPercentage: 80, displayOrder: 5 },
+  { id: 6, name: "Ensamblar", completionPercentage: 90, displayOrder: 6 },
+  { id: 7, name: "Empacar", completionPercentage: 100, displayOrder: 7 },
+];
 
 describe("production calculations", () => {
   it("matches workbook total hours for representative rows", () => {
@@ -21,7 +37,7 @@ describe("production calculations", () => {
 
   it("derives workbook progress from stage threshold cells", () => {
     for (const row of fixture.rows) {
-      expect(calculateProgressPct(row.stages)).toBeCloseTo(row.excelProgressPct, 6);
+      expect(calculateProgressPct(row.stages, EXCEL_STAGES)).toBeCloseTo(row.excelProgressPct, 6);
     }
   });
 
@@ -35,6 +51,7 @@ describe("production calculations", () => {
         stages: row.stages,
       })),
       settings,
+      EXCEL_STAGES,
     );
 
     for (const row of fixture.rows) {
@@ -44,6 +61,46 @@ describe("production calculations", () => {
       expect(result?.remainingHumanDays ?? 0).toBeCloseTo(row.excelRemainingHumanDays, 6);
       expect(result?.accumulatedHours ?? 0).toBeCloseTo(row.excelAccumulatedHours, 6);
     }
+  });
+});
+
+describe("8 production stages (Torno after Material)", () => {
+  const done = (...stageIds: number[]) =>
+    DEFAULT_STAGES.map((stage) => ({ stageId: stage.id, completion: stageIds.includes(stage.id) ? 100 : 0 }));
+
+  it("lists the stages in process order with Torno (id 8) second", () => {
+    expect([...DEFAULT_STAGES].sort((a, b) => a.displayOrder - b.displayOrder).map((stage) => stage.name)).toEqual([
+      "Material",
+      "Torno",
+      "Armar",
+      "Resoldar",
+      "Pulir",
+      "Pintar",
+      "Ensamblar",
+      "Empacar",
+    ]);
+    expect(DEFAULT_STAGES.find((stage) => stage.name === "Torno")).toMatchObject({ id: 8, completionPercentage: 20 });
+    expect(DEFAULT_STAGES.map((stage) => stage.completionPercentage)).toEqual([10, 20, 40, 50, 70, 80, 90, 100]);
+  });
+
+  it("weights progress with the new cumulative thresholds", () => {
+    expect(calculateProgressPct(done())).toBeCloseTo(0, 9);
+    expect(calculateProgressPct(done(1))).toBeCloseTo(0.1, 9);
+    expect(calculateProgressPct(done(1, 8))).toBeCloseTo(0.2, 9);
+    expect(calculateProgressPct(done(1, 8, 2))).toBeCloseTo(0.4, 9);
+    expect(calculateProgressPct(done(1, 8, 2, 3))).toBeCloseTo(0.5, 9);
+    expect(calculateProgressPct(done(1, 8, 2, 3, 4))).toBeCloseTo(0.7, 9);
+    expect(calculateProgressPct(done(1, 8, 2, 3, 4, 5))).toBeCloseTo(0.8, 9);
+    expect(calculateProgressPct(done(1, 8, 2, 3, 4, 5, 6))).toBeCloseTo(0.9, 9);
+    expect(calculateProgressPct(done(1, 8, 2, 3, 4, 5, 6, 7))).toBeCloseTo(1, 9);
+    // Torno sola vale su tramo (20 − 10), aunque su id sea el más alto.
+    expect(calculateProgressPct(done(8))).toBeCloseTo(0.1, 9);
+  });
+
+  it("orders by displayOrder, not by id, even if the stages come shuffled", () => {
+    const shuffled = [...DEFAULT_STAGES].sort((a, b) => b.id - a.id);
+    expect(calculateProgressPct(done(1, 8), shuffled)).toBeCloseTo(0.2, 9);
+    expect(calculateProgressPct(done(1, 2), shuffled)).toBeCloseTo(0.3, 9);
   });
 });
 

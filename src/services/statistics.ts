@@ -898,7 +898,10 @@ function mapStatisticsMachineRow(row: MachineStatisticsRow): MachineTimingInput 
     stages: row.machine_stages.map((stage) => ({
       id: stage.stage_id,
       name: stage.stages?.name ?? `Etapa ${stage.stage_id}`,
-      displayOrder: stage.stages?.display_order ?? stage.stage_id,
+      displayOrder:
+        stage.stages?.display_order ??
+        DEFAULT_STAGES.find((item) => item.id === stage.stage_id)?.displayOrder ??
+        stage.stage_id,
       completion: stage.completion,
       lastUpdatedAt: stage.last_updated_at,
     })),

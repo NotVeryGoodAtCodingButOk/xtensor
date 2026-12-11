@@ -87,7 +87,7 @@ export function TaskGrid({
       if (a.isCurrentSession !== b.isCurrentSession) return a.isCurrentSession ? -1 : 1;
       if (Boolean(a.paused) !== Boolean(b.paused)) return a.paused ? -1 : 1;
       if (a.state.allDone !== b.state.allDone) return a.state.allDone ? 1 : -1;
-      return a.stageId - b.stageId;
+      return stageDefinitions.findIndex((stage) => stage.id === a.stageId) - stageDefinitions.findIndex((stage) => stage.id === b.stageId);
     });
 
   function notify(message: string, description?: string | null) {

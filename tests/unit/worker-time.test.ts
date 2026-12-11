@@ -48,7 +48,8 @@ describe("buildWorkerTimeRows", () => {
 
     expect(rows.map((row) => row.fullName)).toEqual(["Ana", "Beto"]);
     const ana = rows[0];
-    expect(ana.byStage).toHaveLength(7);
+    expect(ana.byStage).toHaveLength(8);
+    expect(ana.byStage.map((stage) => stage.stageId)).toEqual([1, 8, 2, 3, 4, 5, 6, 7]);
     expect(ana.byStage.find((stage) => stage.stageId === 2)).toMatchObject({ hours: 2, reprocessHours: 0.5 });
     expect(ana.byStage.find((stage) => stage.stageId === 5)?.hours).toBeCloseTo(0.75);
     expect(ana.activityHours).toBe(1);

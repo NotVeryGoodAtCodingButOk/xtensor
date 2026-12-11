@@ -175,9 +175,9 @@ export function calculateMachines(
       machine.status === "shipped" && machine.shippedAt
         ? machine.shippedAt.slice(0, 10)
         : estimateDate(calculation.accumulatedHours);
-    const lastCompletedStageAt = machine.stages
-      .filter((stage) => stage.completion === 100 && stage.lastUpdatedAt)
-      .sort((a, b) => b.id - a.id)[0]?.lastUpdatedAt ?? null;
+    // machine.stages ya viene en orden de proceso: la última terminada es la más avanzada.
+    const completedStages = machine.stages.filter((stage) => stage.completion === 100 && stage.lastUpdatedAt);
+    const lastCompletedStageAt = completedStages[completedStages.length - 1]?.lastUpdatedAt ?? null;
     const { laborFactor, source: laborFactorSource } = resolveLaborFactor(machine.equipmentLaborFactor, settings);
 
     return {
@@ -746,21 +746,26 @@ async function ensureMachineStages(supabase: ReturnType<typeof createSupabaseAdm
   }
 }
 
-function mapMachineRow(row: MachineRow): MachineView {
+export function mapMachineRow(row: MachineRow): MachineView {
   const equipmentName = row.equipment_catalog?.name ?? row.custom_equipment_name ?? "Producto personalizado";
+  // Orden de proceso (display_order), no por id: Torno (id 8) va después de Material.
   const stages = row.machine_stages
-    .map<StageView>((stage) => ({
-      id: stage.stage_id,
-      name: stage.stages?.name ?? DEFAULT_STAGES.find((item) => item.id === stage.stage_id)?.name ?? "Etapa",
-      completionPercentage:
-        stage.stages?.completion_percentage ??
-        DEFAULT_STAGES.find((item) => item.id === stage.stage_id)?.completionPercentage ??
-        0,
-      completion: stage.completion,
-      lastWorkerName: stage.workers?.full_name ?? null,
-      lastUpdatedAt: stage.last_updated_at,
-    }))
-    .sort((a, b) => a.id - b.id);
+    .map((stage) => {
+      const fallback = DEFAULT_STAGES.find((item) => item.id === stage.stage_id);
+      return {
+        displayOrder: stage.stages?.display_order ?? fallback?.displayOrder ?? stage.stage_id,
+        view: {
+          id: stage.stage_id,
+          name: stage.stages?.name ?? fallback?.name ?? "Etapa",
+          completionPercentage: stage.stages?.completion_percentage ?? fallback?.completionPercentage ?? 0,
+          completion: stage.completion,
+          lastWorkerName: stage.workers?.full_name ?? null,
+          lastUpdatedAt: stage.last_updated_at,
+        } satisfies StageView,
+      };
+    })
+    .sort((a, b) => a.displayOrder - b.displayOrder || a.view.id - b.view.id)
+    .map((stage) => stage.view);
 
   // Production "start" is when the first worker logs the first real task, not
   // when the machine was moved into the production queue (production_started_at).

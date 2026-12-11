@@ -27,6 +27,7 @@ export type OnHoldMachineCard = {
 // Short stage labels mirror the production table so the board reads the same.
 const STAGE_SHORT: Record<string, string> = {
   Material: "Mat",
+  Torno: "Tor",
   Armar: "Arm",
   Resoldar: "Res",
   Pulir: "Pul",

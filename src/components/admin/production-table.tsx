@@ -120,8 +120,9 @@ function SortIndicator({ active, dir }: { active: boolean; dir?: "asc" | "desc" 
 }
 
 const C = "px-2 py-1.5";
-const STAGES_SHORT = ["Mat", "Arm", "Res", "Pul", "Pin", "Ens", "Emp"];
-const STAGES_FULL  = ["Material", "Armar", "Resoldar", "Pulir", "Pintar", "Ensamblar", "Empacar"];
+// Mismo orden que machine.stages (display_order): Torno va después de Material.
+const STAGES_SHORT = ["Mat", "Tor", "Arm", "Res", "Pul", "Pin", "Ens", "Emp"];
+const STAGES_FULL  = ["Material", "Torno", "Armar", "Resoldar", "Pulir", "Pintar", "Ensamblar", "Empacar"];
 
 function EditableMachineCell({
   machine,

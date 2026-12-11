@@ -102,6 +102,34 @@ describe("machine timing", () => {
     expect(timing.laborCostPctOfSale).toBeCloseTo((5 * settings.hourlyCostPerWorkerCop) / 1_000_000 * 100, 4);
   });
 
+  it("keeps Empacar as the last stage with Torno (id 8) second, and a backfilled Torno takes 0 h", () => {
+    // Como lo deja la migración 0039: Torno hecha sin log, con la fecha de Material.
+    const timing = calculateMachineTiming(
+      machine({
+        stages: [
+          stage(1, "Material", 1, 100, "2026-06-01T09:00:00-05:00"),
+          stage(2, "Armar", 3, 100, "2026-06-01T12:00:00-05:00"),
+          stage(7, "Empacar", 8, 100, "2026-06-01T15:00:00-05:00"),
+          stage(8, "Torno", 2, 100, "2026-06-01T09:00:00-05:00"),
+        ],
+        logs: [
+          log("l1", 1, 0, 100, "2026-06-01T09:00:00-05:00"),
+          log("l2", 2, 0, 100, "2026-06-01T12:00:00-05:00"),
+          log("l7", 7, 0, 100, "2026-06-01T15:00:00-05:00"),
+        ],
+      }),
+      settings,
+      noHolidays,
+      new Date("2026-06-02T10:00:00-05:00"),
+    );
+
+    expect(timing.stages.map((item) => item.stageName)).toEqual(["Material", "Torno", "Armar", "Empacar"]);
+    expect(timing.productionCompletedAt).toBe("2026-06-01T15:00:00-05:00");
+    expect(timing.stages.find((item) => item.stageId === 8)?.workingHours).toBe(0);
+    expect(timing.stages.find((item) => item.stageId === 2)?.workingHours).toBe(3);
+    expect(timing.stages.some((item) => item.isOutOfSequence)).toBe(false);
+  });
+
   it("computes previo lead time from ordered to received", () => {
     const timing = calculateMachineTiming(
       machine({
