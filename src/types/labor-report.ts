@@ -221,10 +221,30 @@ export type MachineTimeRow = MachineLaborRow & {
   byStage: MachineTimeStage[];
 };
 
+/**
+ * Promedio por tipo de máquina (equipo del catálogo) en Estadísticas → Tiempos
+ * máquinas: horas promedio por etapa de las terminadas/despachadas con datos
+ * completos (countsForAverages).
+ */
+export type EquipmentTimeRow = {
+  equipmentId: string;
+  equipmentName: string;
+  /** Máquinas que entran en el promedio. */
+  machineCount: number;
+  /** Promedio por etapa, en orden de proceso (una máquina sin horas en la etapa cuenta como 0). */
+  byStage: MachineTimeStage[];
+  /** Suma de los promedios por etapa. */
+  avgTotalHours: number;
+  /** Promedio de las horas máximas; null si ninguna tiene presupuesto. */
+  avgBudgetHours: number | null;
+};
+
 export type MachineTimeReport = {
   filters: MachineLaborFilters;
   /** Solo los seriales con al menos un minuto de producción registrado. */
   machines: MachineTimeRow[];
+  /** Promedio por etapa de cada tipo de máquina (solo los que tienen al menos una que cuente). */
+  byEquipment: EquipmentTimeRow[];
   /** Seriales del filtro sin cronómetros de etapa (o con menos de un minuto). */
   withoutTimersCount: number;
   trackingSince: string | null;

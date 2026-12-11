@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Timer } from "lucide-react";
+import { Layers, Timer } from "lucide-react";
 import Link from "next/link";
 import { formatLaborHours } from "@/components/admin/budget-meter";
 import {
@@ -21,7 +21,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { hasSupabaseConfig } from "@/lib/env";
 import { listCatalog } from "@/services/catalog";
 import { getMachineTimeReport, resolveMachineLaborFilters } from "@/services/machine-labor";
-import type { MachineTimeRow } from "@/types/labor-report";
+import type { EquipmentTimeRow, MachineTimeRow } from "@/types/labor-report";
 import { requireAdminPage } from "@/lib/admin-auth";
 
 export const metadata: Metadata = { title: "Tiempos máquinas · Estadísticas XTENSOR" };
@@ -64,6 +64,34 @@ function toBarRow(row: MachineTimeRow): TimeBarRow {
   };
 }
 
+function toEquipmentBarRow(row: EquipmentTimeRow, codeById: Map<string, string>): TimeBarRow {
+  const code = codeById.get(row.equipmentId);
+  return {
+    id: row.equipmentId,
+    header: (
+      <>
+        <p className="font-semibold tabular-nums">{code ?? "Sin código"}</p>
+        <p className="truncate text-sm font-semibold" title={row.equipmentName}>
+          {row.equipmentName}
+        </p>
+        <p className="text-xs text-[var(--xt-steel)]">
+          Promedio de {row.machineCount} máquina{row.machineCount === 1 ? "" : "s"}
+        </p>
+      </>
+    ),
+    segments: row.byStage.map((stage) => ({
+      key: String(stage.stageId),
+      label: stage.stageName,
+      hours: stage.hours,
+      color: STAGE_COLORS[stage.stageId],
+      note: stage.reprocessHours > 0 ? `${formatLaborHours(stage.reprocessHours)} reproceso` : undefined,
+    })),
+    totalHours: row.avgTotalHours,
+    totalNote: row.avgBudgetHours !== null ? `de ${formatLaborHours(row.avgBudgetHours)} máx` : undefined,
+    markerHours: row.avgBudgetHours,
+  };
+}
+
 export default async function MachineTimePage({
   searchParams,
 }: {
@@ -80,6 +108,7 @@ export default async function MachineTimePage({
 
   const filters = resolveMachineLaborFilters(await searchParams);
   const [report, catalog] = await Promise.all([getMachineTimeReport(filters), listCatalog()]);
+  const codeById = new Map(catalog.map((item) => [item.id, item.code]));
   const equipmentOptions = catalog.map((item) => ({ id: item.id, name: `${item.code} · ${item.name}` }));
 
   return (
@@ -132,6 +161,29 @@ export default async function MachineTimePage({
                 {report.withoutTimersCount === 1 ? "" : "n"}.
               </p>
             ) : null}
+          </CardContent>
+        </Card>
+      </section>
+
+      <section className="mb-5">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Layers className="h-5 w-5" />
+              Por código de máquina
+            </CardTitle>
+            <CardDescription>
+              Horas promedio por etapa de cada tipo de máquina, con las terminadas y despachadas de este filtro que tienen
+              cronómetros completos. Todas las barras usan la misma escala; la rayita negra marca las horas máximas promedio.
+              Pasa el cursor por un color para ver el % de la etapa.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            <TimeLegend marker />
+            <TimeBarList
+              rows={report.byEquipment.map((row) => toEquipmentBarRow(row, codeById))}
+              empty="No hay máquinas terminadas o despachadas con cronómetros completos con estos filtros."
+            />
           </CardContent>
         </Card>
       </section>

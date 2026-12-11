@@ -31,6 +31,7 @@ import type { Database, MachineStatus } from "@/types/database";
 import type { CalculatedMachineView } from "@/types/domain";
 import type {
   EquipmentLaborRow,
+  EquipmentTimeRow,
   MachineLaborActivityRow,
   MachineLaborDetail,
   MachineLaborFilters,
@@ -185,6 +186,7 @@ export async function getMachineTimeReport(filters: MachineLaborFilters): Promis
   return {
     filters,
     machines,
+    byEquipment: buildEquipmentTimeRows(rows),
     withoutTimersCount: rows.length - machines.length,
     trackingSince,
   };
@@ -454,6 +456,39 @@ export function buildMachineTimeRow(row: MachineLaborRow, totals: MachineLaborTo
   return { ...row, byStage };
 }
 
+/**
+ * Horas promedio por etapa de cada tipo de máquina (equipo del catálogo), solo
+ * con las que cuentan (terminadas/despachadas con datos completos). Los
+ * productos personalizados no tienen código y no se agrupan. Orden: más
+ * máquinas primero, luego nombre.
+ */
+export function buildEquipmentTimeRows(rows: MachineTimeRow[]): EquipmentTimeRow[] {
+  const groups = new Map<string, MachineTimeRow[]>();
+  for (const row of rows) {
+    if (row.equipmentId === null || !countsForAverages(row)) continue;
+    groups.set(row.equipmentId, [...(groups.get(row.equipmentId) ?? []), row]);
+  }
+
+  return [...groups.entries()]
+    .map(([equipmentId, group]) => {
+      const byStage = group[0].byStage.map((stage, index) => ({
+        stageId: stage.stageId,
+        stageName: stage.stageName,
+        hours: group.reduce((sum, row) => sum + row.byStage[index].hours, 0) / group.length,
+        reprocessHours: group.reduce((sum, row) => sum + row.byStage[index].reprocessHours, 0) / group.length,
+      }));
+      return {
+        equipmentId,
+        equipmentName: group[0].equipmentName,
+        machineCount: group.length,
+        byStage,
+        avgTotalHours: byStage.reduce((sum, stage) => sum + stage.hours, 0),
+        avgBudgetHours: average(group.map((row) => (row.budgetHours > 0 ? row.budgetHours : null))),
+      };
+    })
+    .sort((a, b) => b.machineCount - a.machineCount || a.equipmentName.localeCompare(b.equipmentName));
+}
+
 export function buildMachineLaborDetail(input: {
   machine: Pick<MachineLaborSource, "id" | "promisedDate" | "reestimatedDate">;
   row: MachineLaborRow;
@@ -470,7 +505,7 @@ export function buildMachineLaborDetail(input: {
   const workerNameById = new Map(input.workers.map((worker) => [worker.id, worker.fullName]));
   const activityNameById = new Map(input.activityTypes.map((type) => [type.id, type.name]));
   const activityName = (id: string) =>
-    id === UNCLASSIFIED_ACTIVITY_ID ? "Sin clasificar" : (activityNameById.get(id) ?? "Actividad eliminada");
+    id === UNCLASSIFIED_ACTIVITY_ID ? "Sin clasificar" : (activityNameById.get(id) ?? "Extra eliminado");
 
   let previousThreshold = 0;
   const byStage: MachineLaborStageRow[] = [...DEFAULT_STAGES]

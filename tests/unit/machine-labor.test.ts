@@ -4,6 +4,7 @@ import { shiftFromSettings, summarizeMachineLabor, type LaborSessionInput } from
 import {
   buildAttachedLaborSnapshots,
   buildEquipmentLaborRows,
+  buildEquipmentTimeRows,
   buildMachineLaborDetail,
   buildMachineLaborRow,
   buildMachineLaborSnapshot,
@@ -356,5 +357,48 @@ describe("buildMachineTimeRow", () => {
     const row = buildMachineTimeRow(buildMachineLaborRow(machine(), undefined, settings, TRACKING_SINCE), undefined);
     expect(row.byStage).toHaveLength(8);
     expect(row.byStage.every((stage) => stage.hours === 0 && stage.reprocessHours === 0)).toBe(true);
+  });
+});
+
+describe("buildEquipmentTimeRows", () => {
+  function timeRow(overrides: Partial<MachineLaborSource>, sessions: LaborSessionInput[]) {
+    const source = machine(overrides);
+    const totals = sessions.length > 0 ? totalsFor(sessions.map((s) => ({ ...s, machineIds: [source.id] })), source.id) : undefined;
+    return buildMachineTimeRow(buildMachineLaborRow(source, totals, settings, TRACKING_SINCE), totals);
+  }
+
+  it("averages hours per stage across finished machines of the same equipment (missing stages count as 0)", () => {
+    const rows = [
+      timeRow({ id: "a" }, [
+        stageSession({ id: "a1", stageId: 1, startedAt: "2026-06-02T13:00:00-05:00", endedAt: "2026-06-02T15:00:00-05:00" }),
+        stageSession({ id: "a2", stageId: 8, startedAt: "2026-06-03T13:00:00-05:00", endedAt: "2026-06-03T14:00:00-05:00" }),
+      ]),
+      timeRow({ id: "b", status: "shipped" }, [
+        stageSession({ id: "b1", stageId: 1, startedAt: "2026-06-02T13:00:00-05:00", endedAt: "2026-06-02T14:00:00-05:00" }),
+      ]),
+      // En producción: no entra en el promedio.
+      timeRow({ id: "c", status: "in_production", progressPct: 0.5 }, [
+        stageSession({ id: "c1", stageId: 1, startedAt: "2026-06-02T08:00:00-05:00", endedAt: "2026-06-02T12:00:00-05:00" }),
+      ]),
+      // Producto personalizado: sin código, no se agrupa.
+      timeRow({ id: "d", equipmentId: null }, [
+        stageSession({ id: "d1", stageId: 1, startedAt: "2026-06-02T13:00:00-05:00", endedAt: "2026-06-02T14:00:00-05:00" }),
+      ]),
+      timeRow({ id: "e", equipmentId: "e2", equipmentName: "Remo" }, [
+        stageSession({ id: "e1", stageId: 4, startedAt: "2026-06-02T13:00:00-05:00", endedAt: "2026-06-02T14:00:00-05:00" }),
+      ]),
+    ];
+
+    const groups = buildEquipmentTimeRows(rows);
+    expect(groups.map((group) => group.equipmentId)).toEqual(["e1", "e2"]);
+
+    const [press] = groups;
+    expect(press.machineCount).toBe(2);
+    const byId = new Map(press.byStage.map((stage) => [stage.stageId, stage.hours]));
+    expect(byId.get(1)).toBeCloseTo(1.5);
+    expect(byId.get(8)).toBeCloseTo(0.5);
+    expect(byId.get(4)).toBe(0);
+    expect(press.avgTotalHours).toBeCloseTo(2);
+    expect(press.avgBudgetHours).toBeCloseTo(100);
   });
 });
