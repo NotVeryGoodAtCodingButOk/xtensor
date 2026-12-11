@@ -20,7 +20,7 @@ const machineLines = new Map<string, MachineLine>([
 const byActivityType = [
   { activityTypeId: "a", name: "ORDEN Y ASEO", minutes: 500 },
   { activityTypeId: "b", name: "Corte", minutes: 45 },
-  { activityTypeId: "c", name: "Prearmado", minutes: 75 },
+  { activityTypeId: "c", name: "Lavado", minutes: 75 },
 ];
 
 describe("buildActivityTimeReport", () => {
@@ -30,11 +30,13 @@ describe("buildActivityTimeReport", () => {
       byMachine,
       reprocessByMachineStage: new Map([["bio-1", { 4: 30 }]]),
       byActivityType,
+      stageMinutesWithoutMachine: { 1: 40 },
       machineLines,
     });
 
-    expect(report.rows.map((row) => row.name)).toEqual(["Material", "Torno", "Armar", "Pulir", "Prearmado", "Corte"]);
-    expect(report.totalMinutes).toBe(60 + 30 + 210 + 60 + 75 + 45);
+    expect(report.rows.map((row) => row.name)).toEqual(["Material", "Torno", "Armar", "Pulir", "Lavado", "Corte"]);
+    expect(report.rows[0].minutes).toBe(100);
+    expect(report.totalMinutes).toBe(100 + 30 + 210 + 60 + 75 + 45);
     expect(report.machineCount).toBe(3);
     expect(report.unassignedLineMinutes).toBe(60);
     expect(report.rows.find((row) => row.name === "Pulir")?.reprocessMinutes).toBe(30);
@@ -42,7 +44,13 @@ describe("buildActivityTimeReport", () => {
   });
 
   it("per type: only that line's machines and no extras", () => {
-    const report = buildActivityTimeReport({ view: "parques-infantiles", byMachine, byActivityType, machineLines });
+    const report = buildActivityTimeReport({
+      view: "parques-infantiles",
+      byMachine,
+      byActivityType,
+      stageMinutesWithoutMachine: { 8: 500 },
+      machineLines,
+    });
 
     expect(report.rows.map((row) => [row.name, row.minutes])).toEqual([
       ["Torno", 30],
@@ -63,7 +71,8 @@ describe("buildActivityTimeReport", () => {
 describe("helpers", () => {
   it("recognizes production extras regardless of case and accents", () => {
     expect(isProductionExtra(" CORTE ")).toBe(true);
-    expect(isProductionExtra("Torno")).toBe(true);
+    expect(isProductionExtra("Torno")).toBe(false);
+    expect(isProductionExtra("Prearmado")).toBe(false);
     expect(isProductionExtra("Instalación")).toBe(false);
   });
 

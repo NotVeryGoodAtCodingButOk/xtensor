@@ -29,7 +29,8 @@ export function resolveActivityTimeView(value: string | undefined): ActivityTime
  * garantías no son «cuánto nos demoramos produciendo» y se quedan fuera.
  * Por nombre normalizado: el catálogo de extras se edita desde Configuración.
  */
-const PRODUCTION_EXTRA_NAMES = new Set(["corte", "prearmado", "torno", "pulido", "lavado"]);
+// Prearmado y Torno ya no son extras: su tiempo pasó a Material y Torno (0043).
+const PRODUCTION_EXTRA_NAMES = new Set(["corte", "pulido", "lavado"]);
 
 export function isProductionExtra(name: string): boolean {
   return PRODUCTION_EXTRA_NAMES.has(normalizeName(name));
@@ -72,6 +73,8 @@ export function buildActivityTimeReport(input: {
   /** Minutos de reproceso por máquina y etapa (el resumen por máquina solo trae el total). */
   reprocessByMachineStage?: Map<string, Record<number, number>>;
   byActivityType: Array<Pick<LaborByActivityType, "activityTypeId" | "name" | "minutes">>;
+  /** Tiempo de etapa sin máquina (extras migrados a etapa): solo entra en General. */
+  stageMinutesWithoutMachine?: Record<number, number>;
   machineLines: Map<string, MachineLine>;
 }): ActivityTimeReport {
   const line = ACTIVITY_TIME_VIEWS.find((view) => view.key === input.view)?.line ?? null;
@@ -93,6 +96,13 @@ export function buildActivityTimeReport(input: {
       const id = Number(stageId);
       stageMinutes.set(id, (stageMinutes.get(id) ?? 0) + minutes);
       stageReprocess.set(id, (stageReprocess.get(id) ?? 0) + (reprocess[id] ?? 0));
+    }
+  }
+
+  if (line === null) {
+    for (const [stageId, minutes] of Object.entries(input.stageMinutesWithoutMachine ?? {})) {
+      const id = Number(stageId);
+      stageMinutes.set(id, (stageMinutes.get(id) ?? 0) + minutes);
     }
   }
 
@@ -153,6 +163,7 @@ export async function getActivityTimeReport(range: LaborRange, view: ActivityTim
       byMachine: summary.byMachine,
       reprocessByMachineStage,
       byActivityType: summary.byActivityType,
+      stageMinutesWithoutMachine: summary.stageMinutesWithoutMachine,
       machineLines,
     }),
   };
