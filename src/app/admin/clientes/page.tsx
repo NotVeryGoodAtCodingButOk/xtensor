@@ -6,7 +6,8 @@ export const metadata: Metadata = { title: "Clientes XTENSOR" };
 import { ConfigWarning } from "@/components/config-warning";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { hasSupabaseConfig } from "@/lib/env";
-import { listClients } from "@/services/catalog";
+import { listClientOrderMachines, listClients } from "@/services/catalog";
+import { summarizeClientOrders } from "@/services/client-orders";
 import { buildClientUrl } from "@/services/clients";
 import { requireAdminPage } from "@/lib/admin-auth";
 
@@ -20,8 +21,8 @@ export default async function ClientsPage() {
     );
   }
 
-  const clients = await listClients();
-  const clientsWithUrls = clients.map((c) => ({
+  const [clients, machines] = await Promise.all([listClients(), listClientOrderMachines()]);
+  const clientsWithUrls = summarizeClientOrders(clients, machines).map((c) => ({
     ...c,
     clientUrl: buildClientUrl(c.magic_link_token),
   }));

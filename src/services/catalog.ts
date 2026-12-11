@@ -118,6 +118,27 @@ export async function listClients() {
   return data;
 }
 
+/** client_id, status and created_at of every machine, for the clients page order status. */
+export async function listClientOrderMachines() {
+  const supabase = createSupabaseAdminClient();
+  const PAGE = 1000;
+  const rows: { client_id: string; status: Database["public"]["Tables"]["machines"]["Row"]["status"]; created_at: string }[] = [];
+  let from = 0;
+  while (true) {
+    const { data, error } = await supabase
+      .from("machines")
+      .select("client_id, status, created_at")
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+
+    if (error) throw new Error(`No se pudieron cargar las máquinas de los clientes: ${error.message}`);
+    rows.push(...data);
+    if (data.length < PAGE) break;
+    from += PAGE;
+  }
+  return rows;
+}
+
 export async function listHolidays() {
   const supabase = createSupabaseAdminClient();
   const { data, error } = await supabase.from("holidays").select("*").order("date", { ascending: true });

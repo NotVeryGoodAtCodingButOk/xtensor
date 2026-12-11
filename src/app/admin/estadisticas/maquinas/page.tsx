@@ -76,7 +76,7 @@ export default async function MachineLaborPage({
             </CardTitle>
             <CardDescription>
               H. máx = venta × % MO del equipo ÷ costo hora promedio. H. llevadas = cronómetros en etapas (incluye
-              reproceso); en las terminadas son las horas finales. Las actividades asociadas (empaque, carga, instalación,
+              reproceso); en las terminadas son las horas finales. Los extras asociados (empaque, carga, instalación,
               garantías) van aparte. Toca un serial para ver su ficha.
             </CardDescription>
           </CardHeader>

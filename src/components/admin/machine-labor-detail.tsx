@@ -70,7 +70,7 @@ export function MachineLaborHeader({ detail }: { detail: MachineLaborDetail }) {
           <RealLaborPct real={machine.realLaborPct} expected={machine.laborFactor} />
         </Fact>
         <Fact label="Costo real">{machine.realCostCop > 0 ? formatCop(machine.realCostCop) : "—"}</Fact>
-        <Fact label="Horas actividades">
+        <Fact label="Horas en extras">
           {machine.extraHours > 0 ? `${formatLaborHours(machine.extraHours)} · ${formatCop(machine.extraCostCop)}` : "—"}
         </Fact>
         <Fact label="Prometida">{formatDateEs(detail.promisedDate)}</Fact>
@@ -218,8 +218,8 @@ export function MachineLaborActivitiesTable({ rows }: { rows: MachineLaborActivi
 
   return (
     <StatsTable
-      empty="No hay actividades asociadas a esta máquina."
-      headers={["Actividad", "Horas", "Costo"]}
+      empty="No hay extras asociados a esta máquina."
+      headers={["Extra", "Horas", "Costo"]}
       rows={tableRows}
     />
   );
@@ -228,7 +228,7 @@ export function MachineLaborActivitiesTable({ rows }: { rows: MachineLaborActivi
 function sessionTask(session: MachineLaborSessionRow) {
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      {session.kind === "other" ? <Badge variant="muted">Actividad</Badge> : null}
+      {session.kind === "other" ? <Badge variant="muted">Extra</Badge> : null}
       <span>{session.label}</span>
       {session.isReprocess ? <Badge variant="danger">Reproceso</Badge> : null}
     </span>

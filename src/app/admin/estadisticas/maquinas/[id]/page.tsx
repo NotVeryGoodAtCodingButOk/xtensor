@@ -126,7 +126,7 @@ export default async function MachineLaborDetailPage({ params }: { params: Promi
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <PauseCircle className="h-5 w-5" />
-              Actividades asociadas
+              Extras asociados
             </CardTitle>
             <CardDescription>
               Empaque, carga, instalación y garantías marcadas con esta máquina. Van fuera de sus horas máximas.

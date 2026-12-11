@@ -160,7 +160,7 @@ export function MachineLaborTable({ rows }: { rows: MachineLaborRow[] }) {
         "% MO esperado",
         "% MO real",
         "Costo real",
-        "Horas actividades",
+        "Horas en extras",
       ]}
       rows={rows.map((row) => [
         <span key="serial" className="grid justify-items-start gap-1">

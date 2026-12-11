@@ -471,7 +471,7 @@ export function summarizeLabor(input: SummarizeLaborInput): LaborSummary {
       stageId: session.stageId,
       stageName: session.stageId === null ? null : (stageNameById.get(session.stageId) ?? `Etapa ${session.stageId}`),
       activityTypeNames: session.activityTypeIds
-        .map((id) => activityNameById.get(id) ?? "Actividad eliminada")
+        .map((id) => activityNameById.get(id) ?? "Extra eliminado")
         .sort((a, b) => a.localeCompare(b)),
       note: session.note ?? "",
       machineSerialNumbers: session.machineIds
@@ -500,7 +500,7 @@ export function summarizeLabor(input: SummarizeLaborInput): LaborSummary {
         const name =
           activityTypeId === UNCLASSIFIED_ACTIVITY_ID
             ? "Sin clasificar"
-            : (activityNameById.get(activityTypeId) ?? "Actividad eliminada");
+            : (activityNameById.get(activityTypeId) ?? "Extra eliminado");
 
         const activityEntry = byActivityTypeMap.get(activityTypeId);
         if (activityEntry) {

@@ -208,7 +208,7 @@ export default async function WorkerLaborPage({
         <Card>
           <CardHeader>
             <CardTitle>En qué se le va el tiempo</CardTitle>
-            <CardDescription>Reparto de sus horas entre producción, reproceso y cada actividad.</CardDescription>
+            <CardDescription>Reparto de sus horas entre producción, reproceso y cada extra.</CardDescription>
           </CardHeader>
           <CardContent>
             <TimeSplitBar segments={splitSegments} empty="No tiene tiempo registrado en este rango." />
@@ -270,7 +270,7 @@ function describeSessionTask(session: LaborSessionDetail) {
   }
 
   // El texto libre solo sobrevive en sesiones anteriores al catálogo.
-  return session.activityTypeNames.join(" + ") || session.note.trim() || "Actividad";
+  return session.activityTypeNames.join(" + ") || session.note.trim() || "Extra";
 }
 
 function sessionStatus(session: LaborSessionDetail) {

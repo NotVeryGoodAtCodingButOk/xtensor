@@ -27,7 +27,7 @@ type SplitPart = {
 export const LABOR_SPLIT_PARTS: SplitPart[] = [
   { key: "machineMinutes", label: "Máquinas", color: "var(--xt-black)", group: "asignado" },
   { key: "reprocessMinutes", label: "Reproceso", color: "var(--line-pro-red)", group: "asignado" },
-  { key: "machineActivityMinutes", label: "Actividades con máquina", color: "var(--line-semi-cyan)", group: "asignado" },
+  { key: "machineActivityMinutes", label: "Extras con máquina", color: "var(--line-semi-cyan)", group: "asignado" },
   { key: "plantActivityMinutes", label: "Planta (5S y otras)", color: "var(--xt-yellow-deep)", group: "no-asignado" },
   { key: "unregisteredMinutes", label: "Sin registrar", color: "var(--xt-aluminum)", group: "no-asignado" },
 ];
@@ -149,7 +149,7 @@ function ActivityDetail({
           {index > 0 ? <span className="text-[var(--xt-aluminum)]"> · </span> : null}
           <span className="font-semibold">
             {activityNames[activityTypeId] ??
-              (activityTypeId === UNCLASSIFIED_ACTIVITY_ID ? "Sin clasificar" : "Actividad eliminada")}
+              (activityTypeId === UNCLASSIFIED_ACTIVITY_ID ? "Sin clasificar" : "Extra eliminado")}
           </span>{" "}
           <span className="tabular-nums text-[var(--xt-steel)]">{formatHoursDecimal(minutes)}</span>
         </span>
@@ -175,7 +175,7 @@ export function LaborSplitLegend() {
         ))}
       </ul>
       <p className="text-xs text-[var(--xt-steel)]">
-        <strong className="text-[var(--xt-black)]">Asignado a máquinas</strong> = Máquinas + Reproceso + Actividades con
+        <strong className="text-[var(--xt-black)]">Asignado a máquinas</strong> = Máquinas + Reproceso + Extras con
         máquina. <strong className="text-[var(--xt-black)]">No asignado</strong> = Planta (5S y otras) + Sin registrar.
         La jornada solo cuenta los días en que cada operario registró algo.
       </p>
@@ -257,7 +257,7 @@ export function LaborPeriodTable({
           "Jornada",
           "Asignado a máquinas",
           "No asignado",
-          "Detalle por actividad",
+          "Detalle por extra",
         ]}
         rows={tableRows}
       />

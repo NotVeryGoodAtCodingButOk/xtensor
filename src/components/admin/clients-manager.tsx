@@ -3,11 +3,13 @@
 import { useState } from "react";
 import { Check, Pencil, Trash2, X } from "lucide-react";
 import { deleteClientAction, regenerateClientTokenAction, updateClientAction } from "@/app/admin/actions";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { ActionTooltip } from "@/components/ui/tooltip";
+import type { ClientOrderSummary } from "@/services/client-orders";
 
 type ClientWithUrl = {
   id: string;
@@ -15,7 +17,24 @@ type ClientWithUrl = {
   magic_link_token: string;
   created_at: string;
   clientUrl: string;
-};
+} & ClientOrderSummary;
+
+function OrderStatus({ client }: { client: ClientWithUrl }) {
+  switch (client.orderStatus) {
+    case "shipped":
+      return <Badge variant="success">Despachado</Badge>;
+    case "partial":
+      return (
+        <Badge variant="warning">
+          {client.shippedMachines}/{client.totalMachines} despachadas
+        </Badge>
+      );
+    case "pending":
+      return <Badge variant="default">Sin despachar</Badge>;
+    default:
+      return <span className="text-xs text-[var(--xt-steel)]">Sin máquinas</span>;
+  }
+}
 
 export function ClientsManager({ clients }: { clients: ClientWithUrl[] }) {
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -26,8 +45,9 @@ export function ClientsManager({ clients }: { clients: ClientWithUrl[] }) {
       <TableHeader>
         <TableRow>
           <TableHead>Cliente</TableHead>
+          <TableHead>Estado</TableHead>
+          <TableHead>Último pedido</TableHead>
           <TableHead>Enlace</TableHead>
-          <TableHead>Creado</TableHead>
           <TableHead>Acciones</TableHead>
         </TableRow>
       </TableHeader>
@@ -71,16 +91,19 @@ export function ClientsManager({ clients }: { clients: ClientWithUrl[] }) {
                   </ActionTooltip>
                 </form>
               </TableCell>
-              <TableCell>{client.created_at.slice(0, 10)}</TableCell>
-              <TableCell />
+              <TableCell>{client.lastOrderAt.slice(0, 10)}</TableCell>
+              <TableCell colSpan={2} />
             </TableRow>
           ) : (
             <TableRow key={client.id}>
               <TableCell className="font-medium">{client.name}</TableCell>
+              <TableCell>
+                <OrderStatus client={client} />
+              </TableCell>
+              <TableCell>{client.lastOrderAt.slice(0, 10)}</TableCell>
               <TableCell className="max-w-xl truncate text-xs text-[var(--xt-steel)]">
                 {client.clientUrl}
               </TableCell>
-              <TableCell>{client.created_at.slice(0, 10)}</TableCell>
               <TableCell>
                 <div className="flex flex-wrap gap-1">
                   <ActionTooltip text="Edita el nombre de este cliente.">

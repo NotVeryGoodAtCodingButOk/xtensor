@@ -184,7 +184,7 @@ export default async function LaborStatisticsPage({
               <p className="font-semibold">Todavía no hay tiempo registrado en este rango.</p>
               <p className="text-sm text-[var(--xt-steel)]">
                 La captura de horas empieza cuando un operario usa Iniciar cronómetro y Terminar en la tablet de planta, en una
-                etapa de producción o en una actividad del catálogo.
+                etapa de producción o en un extra.
               </p>
             </div>
           </CardContent>
@@ -282,7 +282,7 @@ export default async function LaborStatisticsPage({
               En qué se va el tiempo
             </CardTitle>
             <CardDescription>
-              Reparto de las horas registradas entre producción, reproceso y cada actividad del catálogo.
+              Reparto de las horas registradas entre producción, reproceso y cada extra.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -300,7 +300,7 @@ export default async function LaborStatisticsPage({
               Por operario
             </CardTitle>
             <CardDescription>
-              Horas registradas por operario, desglosadas por tipo de actividad. Toca un nombre para ver su detalle.
+              Horas registradas por operario, desglosadas por etapa y extra. Toca un nombre para ver su detalle.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -364,11 +364,11 @@ export default async function LaborStatisticsPage({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <PauseCircle className="h-5 w-5" />
-              Por actividad
+              Por extra
             </CardTitle>
             <CardDescription>
-              Horas fuera de las etapas de producción, por actividad del catálogo. Cuando un operario marca varias
-              actividades en un mismo cronómetro, el tiempo se reparte por igual entre ellas.
+              Horas fuera de las etapas de producción, por extra. Cuando un operario marca varios
+              extras en un mismo cronómetro, el tiempo se reparte por igual entre ellos.
             </CardDescription>
           </CardHeader>
           <CardContent>
