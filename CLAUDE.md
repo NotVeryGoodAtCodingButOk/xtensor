@@ -83,7 +83,9 @@ Services map from database rows → domain types. UI consumes domain types only.
 
 `src/components/realtime-refresh.tsx` subscribes to Supabase Realtime channels and triggers a `router.refresh()` (Next.js soft refresh) when changes arrive on the specified tables. Used on admin and the client portal.
 
-The factory floor does NOT use Realtime: the tablet has no admin session and RLS is `is_admin()`-only, so it never received events. Cartelera uses `src/components/poll-refresh.tsx` (30 s, no supabase-js); the floor app refreshes its own snapshot every 30 s.
+The factory floor does NOT use Realtime: the tablet has no admin session and RLS is `is_admin()`-only, so it never received events. Cartelera uses `src/components/poll-refresh.tsx` (no supabase-js); the floor app refreshes its own snapshot. Both poll every 90 s and stop at night (20:00–05:00 Bogotá), see `src/lib/poll-schedule.ts`; user-triggered refreshes (visibility, online, after a sync) still run.
+
+**Supabase egress (free plan, 5 GB):** pollers must not re-download data that hasn't changed. `data_version` (migration 0044) is bumped by statement triggers on every table the floor/cartelera read. `GET /planta/api/piso` uses it as the ETag (version + Bogotá day + deployment) and answers 304 before querying anything; the cartelera keeps its raw rows in `unstable_cache` keyed the same way and recomputes dates/hours per request. A new table the snapshot or cartelera reads needs the `bump_data_version` trigger. Select only the columns a mapper uses (no `*` embeds) on anything polled.
 
 ### Offline floor (`/planta/piso`)
 
@@ -122,6 +124,7 @@ The floor runs on a 2016 iPad (iPadOS 16.7, Chrome 103). Keep `/planta` light:
 8. `0035_floor_offline.sql` — offline floor: `floor_commands` (sync log / idempotency), `floor_devices`, `command_id` on `stage_logs` and `machine_previo_events`
 9. `0038_shift_extensions.sql` + `0041_shift_adjustments_shorten.sql` — "Alargar o recortar jornada" (`/admin/operarios`, any day ±window). Positive minutes move the timers' close; negative (permiso, "No vino" = -1440) only lower available hours in Estadísticas, never recorded time (`ShiftWindowMode` "timer" vs "available" in `shift-time.ts`; the iPad only gets `timerExtensions`)
 10. `0039_torno_stage.sql` — Torno stage (id 8, display_order 2) with the new weights, `machine_stages` backfill for every machine, soft-deletes the old "Torno" extra activity
+11. `0044_data_version.sql` — global data version (statement triggers) so pollers skip unchanged data (see "Supabase egress" above)
 
 New migrations: add a numbered file AND apply it to the online DB (Management API). Keep them idempotent and compatible with the deployed build until the next deploy.
 
