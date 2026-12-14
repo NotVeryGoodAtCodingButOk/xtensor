@@ -500,6 +500,24 @@ export type Database = {
         };
         Relationships: [];
       };
+      data_version: {
+        Row: {
+          id: number;
+          version: number;
+          changed_at: string;
+        };
+        Insert: {
+          id?: number;
+          version?: number;
+          changed_at?: string;
+        };
+        Update: {
+          id?: number;
+          version?: number;
+          changed_at?: string;
+        };
+        Relationships: [];
+      };
       settings: {
         Row: {
           id: number;

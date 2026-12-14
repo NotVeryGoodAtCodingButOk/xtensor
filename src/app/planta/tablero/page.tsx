@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { redirect } from "next/navigation";
 import { ConfigWarning } from "@/components/config-warning";
 import { BoardHoursCell } from "@/components/factory/board-hours-cell";
@@ -11,8 +12,9 @@ import { resolveMachineColorHex } from "@/lib/machine-colors";
 import { cn, formatPercent } from "@/lib/utils";
 import { isBehindReestimate } from "@/services/calculations";
 import { listHolidays } from "@/services/catalog";
-import { attachMachineLabor } from "@/services/machine-labor";
-import { FACTORY_BOARD_STATUSES, listCalculatedMachines } from "@/services/machines";
+import { dataCacheKey, getDataVersion } from "@/services/data-version";
+import { attachLaborFromInputs, loadMachineLaborInputs } from "@/services/machine-labor";
+import { calculateMachines, FACTORY_BOARD_STATUSES, listMachines } from "@/services/machines";
 import { formatDateEsNoYear } from "@/services/schedule";
 import { getSettings, mapSettings } from "@/services/settings";
 import { CellTooltip } from "@/components/ui/tooltip";
@@ -36,15 +38,15 @@ export default async function FactoryBoardPage() {
     redirect("/planta");
   }
 
-  const [settingsRow, holidays] = await Promise.all([getSettings(), listHolidays()]);
-  const settings = mapSettings(settingsRow);
-  const machines = await listCalculatedMachines({
-    settings,
-    holidays,
-    status: FACTORY_BOARD_STATUSES,
-  });
-  // Horas llevadas vs. máximas por máquina (columna «Horas»). Se actualizan con el poll de 30 s.
-  const withLabor = (await attachMachineLabor(machines, settings, { holidays })).map((machine) => ({
+  // Los datos crudos se guardan por versión de la base: un sondeo sin cambios
+  // cuesta una fila. Fechas y horas se recalculan con la hora actual cada vez.
+  const cacheKey = dataCacheKey(await getDataVersion());
+  const data = await unstable_cache(loadBoardData, ["tablero", cacheKey], { revalidate: 3600 })();
+  const settings = mapSettings(data.settingsRow);
+  const now = new Date();
+  const machines = calculateMachines(data.machines, settings, data.holidays, now);
+  // Horas llevadas vs. máximas por máquina (columna «Horas»).
+  const withLabor = attachLaborFromInputs(machines, settings, data.holidays, data.labor, now).map((machine) => ({
     ...machine,
     labor: boardLabor(machine),
   }));
@@ -228,6 +230,17 @@ function BoardRow({ machine }: { machine: CalculatedMachineView }) {
       </p>
     </div>
   );
+}
+
+/** Todo lo que la cartelera lee de la base, en JSON plano (va a la caché de datos). */
+async function loadBoardData() {
+  const [settingsRow, holidays, machines] = await Promise.all([
+    getSettings(),
+    listHolidays(),
+    listMachines(FACTORY_BOARD_STATUSES),
+  ]);
+  const labor = await loadMachineLaborInputs(machines);
+  return { settingsRow, holidays, machines, labor };
 }
 
 /**

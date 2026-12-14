@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "@/services/calculations";
 import { shiftFromSettings, summarizeMachineLabor, type LaborSessionInput } from "@/services/labor-time";
+import type { CalculatedMachineView } from "@/types/domain";
 import {
+  attachLaborFromInputs,
+  type MachineLaborInputs,
   buildAttachedLaborSnapshots,
   buildEquipmentLaborRows,
   buildEquipmentTimeRows,
@@ -316,6 +319,30 @@ describe("buildAttachedLaborSnapshots", () => {
     expect(snapshots.get("m1")).toEqual(
       buildMachineLaborSnapshot(finished, totalsFor(sessions), settings, TRACKING_SINCE),
     );
+  });
+
+  it("gives the same snapshots from cached (JSON round-tripped) inputs", () => {
+    // La cartelera guarda MachineLaborInputs en la caché de datos (JSON) y recalcula con la hora actual.
+    const warranty = machine({ status: "in_production", progressPct: 0, salePriceCop: SALE_100_HOURS / 200 });
+    const other = machine({ id: "m2", status: "in_production", progressPct: 0, salePriceCop: SALE_100_HOURS / 100 });
+    const machines = [warranty, other] as unknown as CalculatedMachineView[];
+    const inputs: MachineLaborInputs = {
+      workers: base.workers,
+      extensions: [],
+      trackingSince: TRACKING_SINCE,
+      sessions,
+      warrantySince: [["m1", WARRANTY_AT]],
+    };
+    const cached = JSON.parse(JSON.stringify(inputs)) as MachineLaborInputs;
+
+    const attached = attachLaborFromInputs(machines, settings, [], cached, base.now);
+    const expected = buildAttachedLaborSnapshots({
+      ...base,
+      machines: [warranty, other],
+      warrantySinceById: new Map([["m1", WARRANTY_AT]]),
+    });
+
+    expect(attached.map((row) => row.labor)).toEqual([expected.get("m1"), expected.get("m2")]);
   });
 });
 

@@ -26,6 +26,7 @@ import {
 import { toLaborFactorOrNull } from "@/services/machines";
 import { getSettings, mapSettings } from "@/services/settings";
 import { listActiveShiftExtensions } from "@/services/shift-extensions";
+import type { ShiftExtension } from "@/lib/shift-time";
 import { getFirstSessionStartedAt, listSessionsForMachines } from "@/services/work-sessions";
 import type { Database, MachineStatus } from "@/types/database";
 import type { CalculatedMachineView } from "@/types/domain";
@@ -117,33 +118,76 @@ export async function attachMachineLabor<T extends CalculatedMachineView>(
   settings: ProductionSettings,
   options?: { holidays?: HolidaySet },
 ): Promise<Array<T & { labor: MachineLaborSnapshot }>> {
+  const [inputs, holidays] = await Promise.all([
+    loadMachineLaborInputs(machines),
+    options?.holidays ?? listHolidays(),
+  ]);
+  return attachLaborFromInputs(machines, settings, holidays, inputs, new Date());
+}
+
+/**
+ * Lo que attachMachineLabor pide a la base, solo datos (JSON plano): la
+ * cartelera lo guarda en caché por versión de los datos y recalcula con la
+ * hora actual en cada sondeo.
+ */
+export type MachineLaborInputs = {
+  workers: LaborWorkerInput[];
+  extensions: ShiftExtension[];
+  trackingSince: string | null;
+  sessions: LaborSessionInput[];
+  /** [machineId, created_at de su última garantía]. */
+  warrantySince: Array<[string, string]>;
+};
+
+/** Máquinas en el orden y forma que necesita loadMachineLaborInputs. */
+type LaborInputMachine = Pick<CalculatedMachineView, "id" | "status" | "isWarranty">;
+
+export async function loadMachineLaborInputs(machines: LaborInputMachine[]): Promise<MachineLaborInputs> {
   const ids = [...new Set(machines.map((machine) => machine.id))];
   const warrantyIds = machines
     .filter((machine) => machine.status === "in_production" && machine.isWarranty)
     .map((machine) => machine.id);
 
-  const [context, trackingSince, sessions, warrantySinceById] = await Promise.all([
-    loadLaborContext({ settings, holidays: options?.holidays }),
+  const [workerRows, extensions, trackingSince, sessions, warrantySinceById] = await Promise.all([
+    listWorkers(false, true),
+    listActiveShiftExtensions(),
     getFirstSessionStartedAt(),
     listSessionsForMachines(ids),
     getLastWarrantyEventAt(warrantyIds),
   ]);
 
+  return {
+    workers: workerRows.map(toLaborWorker),
+    extensions,
+    trackingSince,
+    sessions,
+    warrantySince: [...warrantySinceById],
+  };
+}
+
+/** Cálculo puro de attachMachineLabor a partir de los datos ya cargados. */
+export function attachLaborFromInputs<T extends CalculatedMachineView>(
+  machines: T[],
+  settings: ProductionSettings,
+  holidays: HolidaySet,
+  inputs: MachineLaborInputs,
+  now: Date,
+): Array<T & { labor: MachineLaborSnapshot }> {
   const snapshots = buildAttachedLaborSnapshots({
     machines,
-    sessions,
-    workers: context.workers,
-    shift: context.shift,
-    holidays: context.holidays,
-    now: new Date(),
-    settings: context.settings,
-    trackingSince,
-    warrantySinceById,
+    sessions: inputs.sessions,
+    workers: inputs.workers,
+    shift: shiftFromSettings(settings, inputs.extensions),
+    holidays,
+    now,
+    settings,
+    trackingSince: inputs.trackingSince,
+    warrantySinceById: new Map(inputs.warrantySince),
   });
 
   return machines.map((machine) => ({
     ...machine,
-    labor: snapshots.get(machine.id) ?? buildMachineLaborSnapshot(machine, undefined, context.settings, trackingSince),
+    labor: snapshots.get(machine.id) ?? buildMachineLaborSnapshot(machine, undefined, settings, inputs.trackingSince),
   }));
 }
 
@@ -628,11 +672,15 @@ async function loadLaborContext(known: { settings?: ProductionSettings; holidays
     settings,
     shift: shiftFromSettings(settings, extensions),
     holidays,
-    workers: workerRows.map((worker) => ({
-      id: worker.id,
-      fullName: worker.full_name,
-      hourlyCostCop: worker.hourly_cost_cop === null ? null : Number(worker.hourly_cost_cop),
-    })),
+    workers: workerRows.map(toLaborWorker),
+  };
+}
+
+function toLaborWorker(worker: { id: string; full_name: string; hourly_cost_cop: number | string | null }): LaborWorkerInput {
+  return {
+    id: worker.id,
+    fullName: worker.full_name,
+    hourlyCostCop: worker.hourly_cost_cop === null ? null : Number(worker.hourly_cost_cop),
   };
 }
 
