@@ -7,6 +7,7 @@ import { PlantaNav } from "@/components/factory/planta-nav";
 import { PollRefresh } from "@/components/poll-refresh";
 import { Progress } from "@/components/ui/progress";
 import { hasFactoryConfig } from "@/lib/env";
+import { FACTORY_POLL_MS } from "@/lib/poll-schedule";
 import { isFactoryUnlocked } from "@/lib/factory-session";
 import { resolveMachineColorHex } from "@/lib/machine-colors";
 import { cn, formatPercent } from "@/lib/utils";
@@ -56,7 +57,7 @@ export default async function FactoryBoardPage() {
 
   return (
     <main className="xt-planta xt-board flex min-h-screen flex-col bg-[var(--xt-black)] text-[var(--xt-white)]">
-      <PollRefresh pollMs={30_000} />
+      <PollRefresh pollMs={FACTORY_POLL_MS} />
       <KeepAwake />
 
       <header className="xt-board-header border-b border-[var(--xt-steel)] bg-[var(--xt-black)]">

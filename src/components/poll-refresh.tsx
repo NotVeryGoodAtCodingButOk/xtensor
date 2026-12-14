@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { isQuietHours } from "@/lib/poll-schedule";
 
 /**
  * Refresca la página cada `pollMs` sin cargar supabase-js ni abrir un
@@ -9,7 +10,8 @@ import { useRouter } from "next/navigation";
  * las políticas RLS (solo is_admin()) no le dejan recibir eventos de Realtime,
  * así que el sondeo era lo único que la mantenía al día.
  *
- * Con la pantalla oculta no pide nada; al volver a verse refresca enseguida.
+ * Con la pantalla oculta o de noche (isQuietHours) no pide nada; al volver a
+ * verse refresca enseguida.
  */
 export function PollRefresh({ pollMs }: { pollMs: number }) {
   const router = useRouter();
@@ -24,7 +26,7 @@ export function PollRefresh({ pollMs }: { pollMs: number }) {
 
     const interval = setInterval(() => {
       // Sin conexión (ConnectionGuard) no se apilan refrescos: el pendiente se reenvía solo.
-      if (!document.hidden && !document.documentElement.dataset.xtConn) {
+      if (!document.hidden && !document.documentElement.dataset.xtConn && !isQuietHours()) {
         refresh();
       }
     }, pollMs);

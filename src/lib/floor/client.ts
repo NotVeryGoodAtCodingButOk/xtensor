@@ -22,6 +22,7 @@ import type {
 import { FLOOR_COMMAND_VERSION } from "@/lib/floor/commands";
 import { applyCommand, projectState, stateFromSnapshot, type FloorEffects, type FloorState } from "@/lib/floor/state";
 import type { FloorSnapshot } from "@/lib/floor/types";
+import { FACTORY_POLL_MS, isQuietHours } from "@/lib/poll-schedule";
 
 export const FLOOR_KEYS = {
   snapshot: "xt_floor_snapshot",
@@ -282,7 +283,7 @@ export function createFloorClient(options: FloorClientOptions) {
       }
       if (response.status === 304 && stored) {
         // El edge de Vercel puede quitar X-Server-Time de un 304. Sin él, la hora
-        // del snapshot es vieja: medir con ella atrasaría los cronómetros ~30 s en
+        // del snapshot es vieja: medir con ella atrasaría los cronómetros ~90 s en
         // cada refresco. Entonces se conserva el desfase medido antes.
         const headerTime = Number(response.headers.get("X-Server-Time"));
         const serverTime = headerTime || stored.snapshot.serverTime;
@@ -468,9 +469,11 @@ export function createFloorClient(options: FloorClientOptions) {
         void syncNow({ heartbeat: true });
       }
     }, 5_000);
+    // Cada 90 s y nunca de noche: lo que hace el operario (volver a la pantalla,
+    // volver la red, un envío que avanzó) igual refresca enseguida.
     const snapshotTick = setInterval(() => {
-      if (!win.document.hidden && !syncing) void refreshSnapshot();
-    }, 30_000);
+      if (!win.document.hidden && !syncing && !isQuietHours(new Date(now()))) void refreshSnapshot();
+    }, FACTORY_POLL_MS);
 
     const onOnline = () => {
       backoffMs = 0;
