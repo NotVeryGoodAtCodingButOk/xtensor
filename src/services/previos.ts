@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import type { Database } from "@/types/database";
+import type { Database, MachineStatus } from "@/types/database";
 import type {
   EquipmentPrevioView,
   MachinePrevioListRow,
@@ -112,12 +112,17 @@ export async function deletePrevioCatalogItem(id: string) {
   }
 }
 
-export async function listMachinePrevioRows(): Promise<MachinePrevioListRow[]> {
+/**
+ * `statuses` filtra en la base: sin él trae todas las máquinas de la historia
+ * (despachadas incluidas), que es lo que más pesa del snapshot del iPad.
+ */
+export async function listMachinePrevioRows(statuses?: readonly MachineStatus[]): Promise<MachinePrevioListRow[]> {
   const supabase = createSupabaseAdminClient();
-  const { data, error } = await supabase
-    .from("machines")
-    .select(MACHINE_PREVIOS_SELECT)
-    .order("order_position", { ascending: true });
+  let query = supabase.from("machines").select(MACHINE_PREVIOS_SELECT);
+  if (statuses) {
+    query = query.in("status", [...statuses]);
+  }
+  const { data, error } = await query.order("order_position", { ascending: true });
 
   if (error) {
     throw new Error(`No se pudieron cargar los previos por máquina: ${error.message}`);

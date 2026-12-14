@@ -92,7 +92,7 @@ export async function getFloorSnapshot(now: Date = new Date()): Promise<FloorSna
       listMachinesForActivities(now),
       listActivityTypes(true),
       loadActivities(supabase, now),
-      listMachinePrevioRows(),
+      listMachinePrevioRows(["pending", "in_production"]),
       getSettings(),
       listHolidays(),
       // Pocas filas (una por día alargado): se traen todas y se recortan abajo.

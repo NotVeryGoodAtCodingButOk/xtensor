@@ -24,14 +24,16 @@ type ListMachineStatus = Extract<
 >;
 type MachineStatusFilter = ListMachineStatus | readonly ListMachineStatus[];
 
-type MachineRow = Database["public"]["Tables"]["machines"]["Row"] & {
-  clients: Database["public"]["Tables"]["clients"]["Row"] | null;
-  colors: Database["public"]["Tables"]["colors"]["Row"] | null;
-  equipment_catalog: Database["public"]["Tables"]["equipment_catalog"]["Row"] | null;
+type Tables = Database["public"]["Tables"];
+
+type MachineRow = Tables["machines"]["Row"] & {
+  clients: Pick<Tables["clients"]["Row"], "name"> | null;
+  colors: Pick<Tables["colors"]["Row"], "name"> | null;
+  equipment_catalog: Pick<Tables["equipment_catalog"]["Row"], "code" | "name" | "line" | "labor_factor"> | null;
   machine_stages: Array<
-    Database["public"]["Tables"]["machine_stages"]["Row"] & {
-      stages: Database["public"]["Tables"]["stages"]["Row"] | null;
-      workers: Database["public"]["Tables"]["workers"]["Row"] | null;
+    Pick<Tables["machine_stages"]["Row"], "stage_id" | "completion" | "last_updated_at"> & {
+      stages: Pick<Tables["stages"]["Row"], "name" | "completion_percentage" | "display_order"> | null;
+      workers: Pick<Tables["workers"]["Row"], "full_name"> | null;
     }
   >;
   stage_logs: Array<
@@ -40,15 +42,18 @@ type MachineRow = Database["public"]["Tables"]["machines"]["Row"] & {
   machine_warranty_events: Array<Pick<Database["public"]["Tables"]["machine_warranty_events"]["Row"], "id">>;
 };
 
+// Solo las columnas que lee mapMachineRow: la cartelera y /admin lo piden seguido.
 const MACHINE_SELECT = `
   *,
-  clients(*),
-  colors(*),
-  equipment_catalog(*),
+  clients(name),
+  colors(name),
+  equipment_catalog(code, name, line, labor_factor),
   machine_stages(
-    *,
-    stages(*),
-    workers(*)
+    stage_id,
+    completion,
+    last_updated_at,
+    stages(name, completion_percentage, display_order),
+    workers(full_name)
   ),
   stage_logs(stage_id, is_reprocess, is_undone, created_at),
   machine_warranty_events(id)

@@ -24,7 +24,7 @@ export default async function PropiasEnEsperaPage() {
     );
   }
 
-  const [machines, previoRows] = await Promise.all([listMachines("on_hold"), listMachinePrevioRows()]);
+  const [machines, previoRows] = await Promise.all([listMachines("on_hold"), listMachinePrevioRows(["on_hold"])]);
   const previosByMachine = new Map(previoRows.map((row) => [row.machineId, row.previos]));
 
   const cards: OnHoldMachineCard[] = machines

@@ -26,7 +26,10 @@ export type ActivityPanelMachineOption = {
   status: ActivityMachineStatus;
 };
 
-type SessionWithMachineIdsRow = WorkSessionRow & {
+type SessionWithMachineIdsRow = Pick<
+  WorkSessionRow,
+  "id" | "worker_id" | "kind" | "stage_id" | "note" | "is_reprocess" | "started_at" | "ended_at" | "end_reason" | "is_manual"
+> & {
   work_session_activity_types: Array<{ activity_type_id: string }>;
   work_session_machines: Array<{ machine_id: string }>;
 };
@@ -73,7 +76,9 @@ export async function completeStageOnMachines(
   return { finishedMachineIds: (finishedRows ?? []).map((row) => row.id) };
 }
 
-const LABOR_SESSION_SELECT = "*, work_session_activity_types(activity_type_id), work_session_machines(machine_id)";
+// Solo lo que lee mapLaborSessionRow: se pide para toda la vida de cada máquina.
+const LABOR_SESSION_SELECT =
+  "id, worker_id, kind, stage_id, note, is_reprocess, started_at, ended_at, end_reason, is_manual, work_session_activity_types(activity_type_id), work_session_machines(machine_id)";
 
 /** Fila de work_sessions (con sus actividades y TODAS sus máquinas) → entrada del motor de labor-time.ts. */
 function mapLaborSessionRow(row: SessionWithMachineIdsRow): LaborSessionInput {
@@ -89,7 +94,6 @@ function mapLaborSessionRow(row: SessionWithMachineIdsRow): LaborSessionInput {
     endedAt: row.ended_at,
     endReason: row.end_reason,
     machineIds: row.work_session_machines.map((m) => m.machine_id),
-    // Sin la migración 0040 la columna no viene: cuenta como sesión normal.
     isManual: row.is_manual ?? false,
   };
 }
