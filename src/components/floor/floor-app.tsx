@@ -36,8 +36,8 @@ function viewFromSearch(search: string): FloorView | null {
     case "operarios":
       return { name: "operarios" };
     case "maquinas":
-      // «Varias» es el modo por defecto; «Una» sigue a un toque.
-      return { name: "maquinas", modo: params.get("modo") === "una" ? "una" : "varias" };
+      // «Una» es el modo por defecto; «Varias» sigue a un toque.
+      return { name: "maquinas", modo: params.get("modo") === "varias" ? "varias" : "una" };
     case "maquina":
       return params.get("id") ? { name: "maquina", id: params.get("id") as string } : null;
     case "grupo": {
@@ -144,7 +144,7 @@ export function FloorApp() {
             badges={workerBadges(state)}
             onSelect={(workerId) => {
               getFloorClient().selectWorker(workerId);
-              navigate({ name: "maquinas", modo: "varias" });
+              navigate({ name: "maquinas", modo: "una" });
             }}
           />
         </section>
@@ -216,7 +216,8 @@ function WorkerViews({
   const paused = pausedViews(state, workerId);
   const machines = machinesInProduction(state);
   const stageNames = useMemo(() => Object.fromEntries(state.stages.map((stage) => [stage.id, stage.name])), [state.stages]);
-  const toList = () => navigate({ name: "maquinas", modo: "varias" });
+  // Volver a la lista en el modo de donde se vino: grupo → «Varias», una máquina → «Una».
+  const toList = () => navigate({ name: "maquinas", modo: view.name === "grupo" ? "varias" : "una" });
   // Tras «Agregar máquina» se pasa al grupo con todas, donde está la tarjeta en curso.
   const toGroup = (machineIds: string[]) => navigate({ name: "grupo", ids: machineIds });
 
