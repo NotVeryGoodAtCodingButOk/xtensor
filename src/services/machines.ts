@@ -102,6 +102,16 @@ export async function listMachines(
   return (data as unknown as MachineRow[]).map(mapMachineRow);
 }
 
+/** Solo el precio de venta de las máquinas en previos (para contarlas y sumarlas sin traer todo). */
+export async function listPendingSalePrices(): Promise<Array<{ salePriceCop: number }>> {
+  const supabase = createSupabaseAdminClient();
+  const { data, error } = await supabase.from("machines").select("sale_price_cop").eq("status", "pending");
+  if (error) {
+    throw new Error(`No se pudieron cargar los previos: ${error.message}`);
+  }
+  return (data ?? []).map((row) => ({ salePriceCop: Number(row.sale_price_cop) }));
+}
+
 export async function listClientVisibleMachines(clientId: string) {
   const supabase = createSupabaseAdminClient();
   const shippedSince = new Date();

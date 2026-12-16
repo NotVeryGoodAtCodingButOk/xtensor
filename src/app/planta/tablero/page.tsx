@@ -15,7 +15,8 @@ import { isBehindReestimate } from "@/services/calculations";
 import { listHolidays } from "@/services/catalog";
 import { dataCacheKey, getDataVersion } from "@/services/data-version";
 import { attachLaborFromInputs, loadMachineLaborInputs } from "@/services/machine-labor";
-import { calculateMachines, FACTORY_BOARD_STATUSES, listMachines } from "@/services/machines";
+import { sumSalePrices } from "@/components/admin/list-totals";
+import { calculateMachines, FACTORY_BOARD_STATUSES, listMachines, listPendingSalePrices } from "@/services/machines";
 import { formatDateEsNoYear } from "@/services/schedule";
 import { getSettings, mapSettings } from "@/services/settings";
 import { CellTooltip } from "@/components/ui/tooltip";
@@ -71,10 +72,8 @@ export default async function FactoryBoardPage() {
             </h1>
           </div>
           <div className="xt-board-metrics flex items-center gap-8 text-right">
-            <div className="xt-board-metric">
-              <p className="xt-board-metric-value text-5xl font-bold tabular-nums leading-none">{orderedMachines.length}</p>
-              <p className="xt-eyebrow xt-eyebrow-light">En producción</p>
-            </div>
+            <BoardTotal label="En producción" machines={orderedMachines} />
+            <BoardTotal label="En previos" machines={data.pending} />
             <div className={cn("xt-board-metric", lateCount > 0 && "xt-flash-late rounded-[4px] px-3 py-1")}>
               <p
                 className={cn(
@@ -233,15 +232,31 @@ function BoardRow({ machine }: { machine: CalculatedMachineView }) {
   );
 }
 
+/** Cuántas máquinas hay y cuánto suman (precio de venta), como en Admin → Previos. */
+function BoardTotal({ label, machines }: { label: string; machines: Array<{ salePriceCop: number }> }) {
+  return (
+    <div className="xt-board-metric">
+      <p className="xt-board-metric-value text-5xl font-bold tabular-nums leading-none">{machines.length}</p>
+      <p className="xt-board-metric-sum text-lg font-bold tabular-nums leading-tight text-white/75">
+        {boardCop.format(sumSalePrices(machines))}
+      </p>
+      <p className="xt-eyebrow xt-eyebrow-light">{label}</p>
+    </div>
+  );
+}
+
+const boardCop = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
+
 /** Todo lo que la cartelera lee de la base, en JSON plano (va a la caché de datos). */
 async function loadBoardData() {
-  const [settingsRow, holidays, machines] = await Promise.all([
+  const [settingsRow, holidays, machines, pending] = await Promise.all([
     getSettings(),
     listHolidays(),
     listMachines(FACTORY_BOARD_STATUSES),
+    listPendingSalePrices(),
   ]);
   const labor = await loadMachineLaborInputs(machines);
-  return { settingsRow, holidays, machines, labor };
+  return { settingsRow, holidays, machines, labor, pending };
 }
 
 /**
