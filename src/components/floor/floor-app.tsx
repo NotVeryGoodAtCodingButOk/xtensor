@@ -13,7 +13,7 @@ import { WorkerPicker } from "@/components/factory/worker-picker";
 import { FloorNavHeader, FloorWorkerHeader } from "@/components/floor/floor-header";
 import { FloorStatus } from "@/components/floor/floor-status";
 import type { FloorIntent } from "@/lib/floor/commands";
-import { machinesInProduction, type FloorState } from "@/lib/floor/state";
+import { machinesForWorker, type FloorState } from "@/lib/floor/state";
 import type { FloorMachine } from "@/lib/floor/types";
 import { getFloorClient, useFloor } from "@/lib/floor/use-floor";
 import { openSessionView, othersWorkingByStage, pausedViews, workerBadges } from "@/lib/floor/views";
@@ -214,7 +214,8 @@ function WorkerViews({
 }) {
   const openSession = openSessionView(state, workerId);
   const paused = pausedViews(state, workerId);
-  const machines = machinesInProduction(state);
+  // El tornero también ve las máquinas en previos, después de las de producción.
+  const machines = machinesForWorker(state, workerId);
   const stageNames = useMemo(() => Object.fromEntries(state.stages.map((stage) => [stage.id, stage.name])), [state.stages]);
   // Volver a la lista en el modo de donde se vino: grupo → «Varias», una máquina → «Una».
   const toList = () => navigate({ name: "maquinas", modo: view.name === "grupo" ? "varias" : "una" });
@@ -292,6 +293,7 @@ function WorkerViews({
                   equipmentCode: machine.code,
                   equipmentName: machine.name,
                   clientName: machine.client,
+                  isPrevio: machine.status === "pending",
                   stages: stageList(state, machine),
                 }))}
                 onContinue={(ids) => navigate({ name: "grupo", ids })}
@@ -305,6 +307,7 @@ function WorkerViews({
                   name: machine.name,
                   client: machine.client,
                   serial: machine.serial,
+                  isPrevio: machine.status === "pending",
                   stages: state.stages
                     .filter((stage) => machine.stages[stage.id])
                     .map((stage) => [stage.id, machine.stages[stage.id].completion === 100 ? 1 : 0]),
@@ -328,7 +331,7 @@ function WorkerViews({
       <>
         <FloorWorkerHeader {...headerProps} onBack={toList} />
         <section className="grid place-items-center px-5 py-16 text-center">
-          <p className="text-lg text-[var(--xt-steel)]">Esta máquina ya no está en producción.</p>
+          <p className="text-lg text-[var(--xt-steel)]">Esta máquina ya no está en producción ni en previos.</p>
         </section>
       </>
     );
@@ -359,7 +362,7 @@ function WorkerViews({
               {single.name}
             </h2>
             <p className="xt-machine-detail-subtitle mx-auto max-w-4xl text-sm text-[var(--xt-steel)] mt-0.5">
-              SERIAL {single.serial} · {single.client} · {single.city ?? "Sin ciudad"} · {single.color ?? "Sin color"} ·{" "}
+              {single.status === "pending" ? "En previos · " : ""}SERIAL {single.serial} · {single.client} · {single.city ?? "Sin ciudad"} · {single.color ?? "Sin color"} ·{" "}
               {doneCount}/{Object.keys(single.stages).length} tareas
             </p>
           </div>

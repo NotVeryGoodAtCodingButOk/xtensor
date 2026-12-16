@@ -88,7 +88,7 @@ export async function getFloorSnapshot(now: Date = new Date()): Promise<FloorSna
   ] = await Promise.all([
       listWorkers(true),
       loadStages(supabase),
-      loadMachinesInProduction(supabase),
+      loadFloorMachines(supabase),
       listMachinesForActivities(now),
       listActivityTypes(true),
       loadActivities(supabase, now),
@@ -129,8 +129,8 @@ export async function getFloorSnapshot(now: Date = new Date()): Promise<FloorSna
     };
   });
 
-  // Igual que listPausedActivities: lo pausado solo sigue si sus máquinas están en
-  // producción y la etapa sigue pendiente en alguna. Lo abierto siempre se muestra.
+  // Lo pausado solo sigue si sus máquinas están en producción o en previos y la
+  // etapa sigue pendiente en alguna. Lo abierto siempre se muestra.
   const machinesById = new Map(machines.map((machine) => [machine.id, machine]));
   const visibleActivities = activities.filter((activity) => {
     if (activity.segments.some((segment) => segment.endedAt === null)) return true;
@@ -238,13 +238,14 @@ async function loadStages(supabase: ReturnType<typeof createSupabaseAdminClient>
   return (data ?? []).map((row) => ({ id: row.id, name: row.name }));
 }
 
-async function loadMachinesInProduction(supabase: ReturnType<typeof createSupabaseAdminClient>) {
+/** Producción y previos (los previos solo los ve el tornero en el iPad). */
+async function loadFloorMachines(supabase: ReturnType<typeof createSupabaseAdminClient>) {
   const { data, error } = await supabase
     .from("machines")
     .select(
       "id, serial_number, custom_equipment_name, status, order_position, city, equipment_catalog(code, name), clients(name), colors(name), machine_stages(stage_id, completion)",
     )
-    .eq("status", "in_production")
+    .in("status", ["in_production", "pending"])
     .order("order_position", { ascending: true });
 
   if (error) {

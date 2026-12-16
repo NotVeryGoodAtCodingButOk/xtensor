@@ -18,6 +18,8 @@ export type MultiSelectMachine = {
   equipmentCode: string | null;
   equipmentName: string;
   clientName: string;
+  /** Sigue en previos (solo la ve el tornero). */
+  isPrevio?: boolean;
   stages: Pick<StageView, "id" | "name" | "completion">[];
 };
 
@@ -65,6 +67,7 @@ export function MachineMultiSelect({
                     <p className="xt-machine-card-quote">
                       <span className="xt-eyebrow shrink-0">Serial</span>
                       <span className="xt-machine-card-quote-number">{machine.serialNumber}</span>
+                      {machine.isPrevio ? <span className="xt-machine-card-previo">Previo</span> : null}
                     </p>
                     <p className="xt-machine-card-name">{machine.equipmentName}</p>
                     <p className="truncate text-sm font-bold text-[var(--xt-steel)]">

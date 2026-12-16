@@ -47,6 +47,7 @@ function seed() {
     { id: "m2", status: "in_production" },
     { id: "m3", status: "in_production" },
     { id: "m4", status: "finished" },
+    { id: "p1", status: "pending" },
   ];
   for (const machine of tables.machines) {
     for (const stage of tables.stages) {
@@ -315,5 +316,38 @@ describe("server: comandos viejos que pueden seguir en una bandeja", () => {
       T0 + MIN,
     );
     expect(db.tables.work_session_activity_types.map((link) => link.activity_type_id)).toEqual(["t5s", "tfix"]);
+  });
+});
+
+describe("server: el tornero trabaja máquinas en previos", () => {
+  it("saves the time without flags and marks the stage; the machine stays in previos", async () => {
+    const start = await apply("session.start_stage", { workerId: "w1", sessionId: "s1", activityId: "a1", stageId: 1, machineIds: ["p1"] }, T0);
+    expect(start.flags).toEqual([]);
+    const finish = await apply("session.finish", { workerId: "w1", sessionId: "s1" }, T0 + 30 * MIN);
+    expect(finish.flags).toEqual([]);
+    expect(completion("p1", 1)).toBe(100);
+    expect(db.tables.machines.find((row) => row.id === "p1")?.status).toBe("pending");
+  });
+
+  it("Registrar tiempo, stage.set and Agregar máquina accept previos", async () => {
+    const manual = await apply("session.manual", { workerId: "w1", machineId: "p1", stageId: 2, minutes: 30 }, T0, "manual-p1");
+    expect(manual.flags).toEqual([]);
+    expect(completion("p1", 2)).toBe(100);
+
+    const set = await apply("stage.set", { workerId: "w1", machineId: "p1", stageId: 2, completion: 0 }, T0 + 10 * MIN);
+    expect(set.flags).toEqual([]);
+    expect(completion("p1", 2)).toBe(0);
+
+    await apply("session.start_stage", { workerId: "w1", sessionId: "s1", activityId: "a1", stageId: 3, machineIds: ["m1"] }, T0 + 20 * MIN);
+    const add = await apply("session.add_machines", { workerId: "w1", sessionId: "s2", activityId: "a1", machineIds: ["p1"] }, T0 + 30 * MIN);
+    expect(add.flags).toEqual([]);
+    expect(machinesOf("s2")).toEqual(["m1", "p1"]);
+  });
+
+  it("marking every stage of a previo leaves it in previos", async () => {
+    for (const stageId of [1, 2, 3]) {
+      await apply("stage.set", { workerId: "w1", machineId: "p1", stageId, completion: 100 }, T0 + stageId * MIN);
+    }
+    expect(db.tables.machines.find((row) => row.id === "p1")?.status).toBe("pending");
   });
 });

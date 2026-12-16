@@ -27,7 +27,10 @@ export const REPROCESS_GRACE_MINUTES = 5;
 export type FloorState = {
   workers: FloorWorker[];
   stages: FloorStage[];
-  /** Máquinas en producción (y las que el iPad terminó hasta el próximo snapshot), por id. */
+  /**
+   * Máquinas en producción y en previos (y las que el iPad terminó hasta el
+   * próximo snapshot), por id. Las de previos solo las ve el tornero.
+   */
   machines: Record<string, FloorMachine>;
   activityMachines: FloorActivityMachine[];
   activityTypes: FloorActivityType[];
@@ -50,6 +53,7 @@ export type ApplyResult = { ok: true; state: FloorState; effects: FloorEffects }
 export const NO_EFFECTS: FloorEffects = { finishedMachineIds: [], revert: null, noop: false };
 
 const OPEN_SESSION_MESSAGE = "Termina o pausa lo que tienes en curso.";
+const NOT_WORKABLE_MESSAGE = "Todas las máquinas deben estar en producción o en previos.";
 
 /**
  * Estado base a partir del snapshot. `clockOffsetMs` = hora del servidor − hora
@@ -183,8 +187,8 @@ export function isResumable(activity: FloorActivity): boolean {
 
 /**
  * Lo que el operario dejó pausado y puede reanudar, la pausa más reciente
- * primero. Igual que listPausedActivities en el servidor: etapa pendiente en al
- * menos una máquina, todas en producción, y una sola por etapa + máquinas.
+ * primero. Igual que el snapshot del servidor: etapa pendiente en al menos una
+ * máquina, todas en producción o en previos, y una sola por etapa + máquinas.
  */
 export function pausedActivitiesOf(state: FloorState, workerId: string): FloorActivity[] {
   const candidates = state.activities
@@ -195,7 +199,7 @@ export function pausedActivitiesOf(state: FloorState, workerId: string): FloorAc
         activity.stageId !== null &&
         activity.machineIds.length > 0 &&
         isResumable(activity) &&
-        activity.machineIds.every((id) => state.machines[id]?.status === "in_production") &&
+        activity.machineIds.every((id) => isWorkable(state.machines[id])) &&
         activity.machineIds.some((id) => state.machines[id]?.stages[activity.stageId as number]?.completion !== 100),
     )
     .sort((a, b) => pausedAt(b) - pausedAt(a));
@@ -209,13 +213,14 @@ export function pausedActivitiesOf(state: FloorState, workerId: string): FloorAc
 }
 
 /**
- * Máquinas que se pueden sumar a la etapa que corre: en producción, con esa
- * etapa pendiente y que no estén ya en el cronómetro. En el orden de la cola.
+ * Máquinas que se pueden sumar a la etapa que corre: las que ese operario ve
+ * (producción, y previos si es tornero), con esa etapa pendiente y que no estén
+ * ya en el cronómetro. En el orden de la cola.
  */
 export function machinesToAdd(state: FloorState, activity: FloorActivity): FloorMachine[] {
   if (activity.kind !== "stage" || activity.stageId === null) return [];
   const stageId = activity.stageId;
-  return machinesInProduction(state).filter(
+  return machinesForWorker(state, activity.workerId).filter(
     (machine) => !activity.machineIds.includes(machine.id) && canAddMachine(state, machine.id, stageId),
   );
 }
@@ -239,6 +244,43 @@ export function machinesInProduction(state: FloorState): FloorMachine[] {
     .sort((a, b) => a.order - b.order);
 }
 
+/** Máquinas en previos, en su orden. */
+export function machinesInPrevios(state: FloorState): FloorMachine[] {
+  return Object.values(state.machines)
+    .filter((machine) => machine.status === "pending")
+    .sort((a, b) => a.order - b.order);
+}
+
+/**
+ * El tornero también trabaja máquinas que siguen en previos. El rol es texto
+ * libre en Admin → Operarios: basta con que diga «tornero» (sin importar
+ * mayúsculas ni tildes).
+ */
+export function workerSeesPrevios(worker: Pick<FloorWorker, "role"> | null | undefined): boolean {
+  if (!worker) return false;
+  return worker.role
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .includes("tornero");
+}
+
+/** Lo que ve el operario en la lista: producción y, si es tornero, después los previos. */
+export function machinesForWorker(state: FloorState, workerId: string): FloorMachine[] {
+  const worker = state.workers.find((candidate) => candidate.id === workerId);
+  const production = machinesInProduction(state);
+  return workerSeesPrevios(worker) ? [...production, ...machinesInPrevios(state)] : production;
+}
+
+/**
+ * Se le puede registrar trabajo: en producción o en previos. Marcar etapas en
+ * previos no cambia su estado (withStage solo mueve producción ↔ terminada);
+ * el avance queda hecho cuando entre a producción.
+ */
+export function isWorkable(machine: Pick<FloorMachine, "status"> | null | undefined): boolean {
+  return machine?.status === "in_production" || machine?.status === "pending";
+}
+
 // ── Comandos ─────────────────────────────────────────────────────────────────
 
 function startStage(state: FloorState, command: FloorCommandOf<"session.start_stage">): ApplyResult {
@@ -251,8 +293,8 @@ function startStage(state: FloorState, command: FloorCommandOf<"session.start_st
   if (!state.stages.some((stage) => stage.id === stageId)) return fail("Esa etapa no existe.");
 
   const machines = machineIds.map((id) => state.machines[id]);
-  if (machines.some((machine) => !machine || machine.status !== "in_production")) {
-    return fail("Todas las máquinas deben estar en producción.");
+  if (machines.some((machine) => !isWorkable(machine))) {
+    return fail(NOT_WORKABLE_MESSAGE);
   }
 
   const isReprocess = machines.some((machine) => {
@@ -362,8 +404,8 @@ function resume(state: FloorState, command: FloorCommandOf<"session.resume">): A
     return fail("Esta actividad ya no se puede reanudar.");
   }
   if (openActivityOf(state, workerId)) return fail(OPEN_SESSION_MESSAGE);
-  if (activity.machineIds.some((id) => state.machines[id]?.status !== "in_production")) {
-    return fail("Todas las máquinas deben estar en producción.");
+  if (activity.machineIds.some((id) => !isWorkable(state.machines[id]))) {
+    return fail(NOT_WORKABLE_MESSAGE);
   }
 
   return ok(
@@ -430,7 +472,7 @@ function manual(state: FloorState, command: FloorCommandOf<"session.manual">): A
   }
   const machine = state.machines[machineId];
   if (!machine || !machine.stages[stageId]) return fail("Esa etapa no existe en la máquina.");
-  if (machine.status !== "in_production") return fail("La máquina ya no está en producción.");
+  if (!isWorkable(machine)) return fail("La máquina ya no está en producción ni en previos.");
 
   const own = openActivityOf(state, workerId);
   const ownRunsIt = own?.kind === "stage" && own.stageId === stageId && own.machineIds.includes(machineId);
@@ -527,7 +569,7 @@ function completeStage(state: FloorState, machineIds: string[], stageId: number,
 function canAddMachine(state: FloorState, machineId: string, stageId: number) {
   const machine = state.machines[machineId];
   const progress = machine?.stages[stageId];
-  return Boolean(machine && progress && machine.status === "in_production" && progress.completion !== 100);
+  return Boolean(machine && progress && isWorkable(machine) && progress.completion !== 100);
 }
 
 function withStage(

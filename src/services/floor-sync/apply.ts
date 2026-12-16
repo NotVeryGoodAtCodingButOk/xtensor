@@ -68,7 +68,7 @@ async function startStage(supabase: Supabase, context: ApplyContext, command: Fl
   await assertWorker(supabase, workerId);
   await assertStage(supabase, stageId);
   const statuses = await machineStatuses(supabase, machineIds);
-  if (statuses.some((status) => status !== "in_production")) context.flags.push("machine_not_in_production");
+  if (statuses.some((status) => !isWorkableStatus(status))) context.flags.push("machine_not_in_production");
 
   if (!(await sessionExists(supabase, sessionId))) {
     await closeUnknownOpenSession(supabase, context, workerId, sessionId);
@@ -172,7 +172,7 @@ async function resume(supabase: Supabase, context: ApplyContext, command: FloorC
     if (!resumable) context.flags.push("not_resumable");
 
     const statuses = await machineStatuses(supabase, machineIds);
-    if (statuses.some((status) => status !== "in_production")) context.flags.push("machine_not_in_production");
+    if (statuses.some((status) => !isWorkableStatus(status))) context.flags.push("machine_not_in_production");
 
     await closeUnknownOpenSession(supabase, context, workerId, sessionId);
     await insertSegment(supabase, {
@@ -242,7 +242,7 @@ async function addMachines(supabase: Supabase, context: ApplyContext, command: F
   await linkMachines(supabase, sessionId, [...baseMachineIds, ...added]);
 }
 
-/** De `machineIds`, las que existen, siguen en producción y tienen la etapa pendiente. */
+/** De `machineIds`, las que existen, siguen en producción o en previos y tienen la etapa pendiente. */
 async function addableMachines(supabase: Supabase, machineIds: string[], stageId: number): Promise<string[]> {
   if (machineIds.length === 0) return [];
   const [{ data: machines, error: machinesError }, { data: stages, error: stagesError }] = await Promise.all([
@@ -252,9 +252,9 @@ async function addableMachines(supabase: Supabase, machineIds: string[], stageId
   if (machinesError || stagesError) {
     throw new Error(`No se pudieron verificar las máquinas: ${(machinesError ?? stagesError)?.message}`);
   }
-  const inProduction = new Set((machines ?? []).filter((row) => row.status === "in_production").map((row) => row.id));
-  const pending = new Set((stages ?? []).filter((row) => row.completion < 100).map((row) => row.machine_id));
-  return machineIds.filter((id) => inProduction.has(id) && pending.has(id));
+  const workable = new Set((machines ?? []).filter((row) => isWorkableStatus(row.status)).map((row) => row.id));
+  const stagePending = new Set((stages ?? []).filter((row) => row.completion < 100).map((row) => row.machine_id));
+  return machineIds.filter((id) => workable.has(id) && stagePending.has(id));
 }
 
 /**
@@ -273,7 +273,7 @@ async function manual(supabase: Supabase, context: ApplyContext, command: FloorC
   await assertWorker(supabase, workerId);
   await assertStage(supabase, stageId);
   const [status] = await machineStatuses(supabase, [machineId]);
-  if (status !== "in_production") context.flags.push("machine_not_in_production");
+  if (!isWorkableStatus(status)) context.flags.push("machine_not_in_production");
 
   const sessionId = command.id;
   if (!(await sessionExists(supabase, sessionId))) {
@@ -377,8 +377,9 @@ async function setStage(supabase: Supabase, context: ApplyContext, command: Floo
 
   // Si la sacaron de producción mientras tanto (terminada, despachada…), marcar la
   // etapa la devolvería a producción: el cambio se salta y se deja para revisión.
+  // En previos sí se marca (el tornero): no cambia su estado.
   const [status] = await machineStatuses(supabase, [machineId]);
-  if (status !== "in_production") {
+  if (!isWorkableStatus(status)) {
     context.flags.push("stage_not_marked");
     return;
   }
@@ -446,8 +447,8 @@ async function setPrevioReceived(
 // ── Utilidades ───────────────────────────────────────────────────────────────
 
 /**
- * Marca la etapa hecha en cada máquina, salvo donde ya no está en producción
- * (marcarla la devolvería a producción) o alguien la cambió después de este toque.
+ * Marca la etapa hecha en cada máquina, salvo donde ya no está en producción ni
+ * en previos (marcarla la devolvería a producción) o alguien la cambió después de este toque.
  * El tiempo de la sesión ya quedó guardado en ambos casos.
  */
 async function completeStage(
@@ -459,7 +460,7 @@ async function completeStage(
   const statuses = await machineStatuses(supabase, unique);
   const machineIds: string[] = [];
   for (const [index, machineId] of unique.entries()) {
-    if (statuses[index] !== "in_production") {
+    if (!isWorkableStatus(statuses[index])) {
       context.flags.push("stage_not_marked");
     } else if (await stageChangedAfter(supabase, machineId, input.stageId, context)) {
       context.flags.push("superseded");
@@ -595,6 +596,15 @@ async function machineStatuses(supabase: Supabase, machineIds: string[]) {
   if ((data ?? []).length !== machineIds.length) throw new FloorRejection("Alguna de las máquinas ya no existe.");
   const byId = new Map((data ?? []).map((row) => [row.id, row.status]));
   return machineIds.map((id) => byId.get(id) as string);
+}
+
+/**
+ * Producción, o previos (el tornero trabaja máquinas antes de que entren). En
+ * previos marcar una etapa no cambia el estado de la máquina: updateStageProgress
+ * solo mueve producción ↔ terminada.
+ */
+function isWorkableStatus(status: string | undefined) {
+  return status === "in_production" || status === "pending";
 }
 
 /** La hora del comando, pero nunca antes de `floorIso` (la base exige fin ≥ inicio). */

@@ -262,6 +262,7 @@ export function fakeUpdateStageProgress(
 
   const machine = tables.machines.find((row) => row.id === input.machineId);
   const all = tables.machine_stages.filter((row) => row.machine_id === input.machineId);
-  if (machine && all.every((row) => row.completion === 100)) machine.status = "finished";
+  // Como updateStageProgress: solo producción pasa a terminada (previos se queda en previos).
+  if (machine && machine.status === "in_production" && all.every((row) => row.completion === 100)) machine.status = "finished";
   return { stage, log, revert: null };
 }

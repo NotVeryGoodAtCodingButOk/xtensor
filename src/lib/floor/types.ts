@@ -109,7 +109,7 @@ export type FloorSnapshot = {
   serverTime: number;
   workers: FloorWorker[];
   stages: FloorStage[];
-  /** Máquinas en producción. */
+  /** Máquinas en producción y en previos (las de previos solo las ve el tornero). */
   machines: FloorMachine[];
   activityMachines: FloorActivityMachine[];
   activityTypes: FloorActivityType[];

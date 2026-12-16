@@ -18,6 +18,8 @@ export type MachineCardData = {
   name: string;
   client: string;
   serial: number;
+  /** Sigue en previos (solo la ve el tornero). */
+  isPrevio?: boolean;
   /** Etapas en orden: [id de etapa, 1 si está hecha]. */
   stages: [number, 0 | 1][];
 };
@@ -52,6 +54,7 @@ export function MachineCardGrid({
                   <p className="xt-machine-card-quote">
                     <span className="xt-eyebrow shrink-0">Serial</span>
                     <span className="xt-machine-card-quote-number">{machine.serial}</span>
+                    {machine.isPrevio ? <span className="xt-machine-card-previo">Previo</span> : null}
                   </p>
                   <p className="xt-machine-card-name">{machine.name}</p>
                   <p className="truncate text-sm font-bold text-[var(--xt-steel)]">

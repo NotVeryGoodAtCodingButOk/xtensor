@@ -3,11 +3,13 @@ import type { FloorCommand, FloorIntent } from "@/lib/floor/commands";
 import {
   applyCommand,
   closedSegmentsMs,
+  machinesForWorker,
   machinesToAdd,
   openActivityOf,
   pausedActivitiesOf,
   projectState,
   stateFromSnapshot,
+  workerSeesPrevios,
   type FloorState,
 } from "@/lib/floor/state";
 import type { FloorMachine, FloorSnapshot } from "@/lib/floor/types";
@@ -97,7 +99,7 @@ describe("floor state: stage sessions", () => {
   it("only allows stage sessions on machines in production", () => {
     const state = stateFromSnapshot(snapshot());
     const result = applyCommand(state, cmd({ type: "session.start_stage", payload: { workerId: "w1", sessionId: "s1", activityId: "a1", stageId: 1, machineIds: ["m9"] } }, T0));
-    expect(result).toEqual({ ok: false, error: "Todas las máquinas deben estar en producción." });
+    expect(result).toEqual({ ok: false, error: "Todas las máquinas deben estar en producción o en previos." });
   });
 
   it("finishing the last pending stage reports the machine as finished", () => {
@@ -376,5 +378,66 @@ describe("floor state: snapshot clock", () => {
     // El iPad va 2 minutos atrasado: el servidor marca T0, el iPad marca T0 - 2 min.
     const state = stateFromSnapshot(snap, 2 * MIN);
     expect(openActivityOf(state, "w1")?.segments[0].startedAt).toBe(T0 - 2 * MIN);
+  });
+});
+
+describe("floor state: el tornero trabaja máquinas en previos", () => {
+  const previo = (id: string, serial: number, done: number[] = []): FloorMachine => ({
+    ...machine(id, serial, done),
+    status: "pending",
+    order: 10_000 + serial,
+  });
+  const tornero = { id: "wt", name: "Jorge", role: "Tornero", color: null };
+  const base = () =>
+    stateFromSnapshot(
+      snapshot({
+        workers: [...snapshot().workers, tornero],
+        machines: [previo("p1", 249), machine("m1", 101), machine("m2", 102)],
+      }),
+    );
+
+  it("recognizes the role ignoring case and accents", () => {
+    expect(workerSeesPrevios({ role: "Tornero" })).toBe(true);
+    expect(workerSeesPrevios({ role: " TORNERO / soldador" })).toBe(true);
+    expect(workerSeesPrevios({ role: "Tornéro" })).toBe(true);
+    expect(workerSeesPrevios({ role: "Armador" })).toBe(false);
+    expect(workerSeesPrevios(null)).toBe(false);
+  });
+
+  it("only the tornero sees previos, after the production machines", () => {
+    const state = base();
+    expect(machinesForWorker(state, "wt").map((item) => item.id)).toEqual(["m1", "m2", "p1"]);
+    expect(machinesForWorker(state, "w1").map((item) => item.id)).toEqual(["m1", "m2"]);
+  });
+
+  it("runs a timer, pauses, resumes and finishes on a previo; the stage is marked and it stays in previos", () => {
+    let state = base();
+    state = run(state, { type: "session.start_stage", payload: { workerId: "wt", sessionId: "s1", activityId: "a1", stageId: 1, machineIds: ["p1"] } }, T0).state;
+    state = run(state, { type: "session.pause", payload: { workerId: "wt", sessionId: "s1" } }, T0 + 20 * MIN).state;
+    expect(pausedActivitiesOf(state, "wt")).toHaveLength(1);
+    state = run(state, { type: "session.resume", payload: { workerId: "wt", sessionId: "s2", activityId: "a1" } }, T0 + 30 * MIN).state;
+    const finished = run(state, { type: "session.finish", payload: { workerId: "wt", sessionId: "s2" } }, T0 + 40 * MIN);
+    expect(finished.state.machines.p1.stages[1].completion).toBe(100);
+    expect(finished.state.machines.p1.status).toBe("pending");
+  });
+
+  it("marking every stage of a previo does not finish it", () => {
+    const state = stateFromSnapshot(snapshot({ workers: [tornero], machines: [previo("p1", 249, [1, 2])] }));
+    const result = run(state, { type: "stage.set", payload: { workerId: "wt", machineId: "p1", stageId: 3, completion: 100 } }, T0);
+    expect(result.state.machines.p1.status).toBe("pending");
+    expect(result.effects.finishedMachineIds).toEqual([]);
+  });
+
+  it("Registrar tiempo works on a previo", () => {
+    const result = run(base(), { type: "session.manual", payload: { workerId: "wt", machineId: "p1", stageId: 2, minutes: 45 } }, T0);
+    expect(result.state.machines.p1.stages[2].completion).toBe(100);
+  });
+
+  it("offers previos to add only to the tornero's running timer", () => {
+    const tornState = run(base(), { type: "session.start_stage", payload: { workerId: "wt", sessionId: "s1", activityId: "a1", stageId: 1, machineIds: ["m1"] } }, T0).state;
+    expect(machinesToAdd(tornState, openActivityOf(tornState, "wt")!).map((item) => item.id)).toEqual(["m2", "p1"]);
+
+    const otherState = run(base(), { type: "session.start_stage", payload: { workerId: "w1", sessionId: "s1", activityId: "a1", stageId: 1, machineIds: ["m1"] } }, T0).state;
+    expect(machinesToAdd(otherState, openActivityOf(otherState, "w1")!).map((item) => item.id)).toEqual(["m2"]);
   });
 });

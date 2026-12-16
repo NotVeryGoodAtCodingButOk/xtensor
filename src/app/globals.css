@@ -2422,6 +2422,20 @@ select {
   line-height: 1;
 }
 
+/* Máquina que sigue en previos (solo la ve el tornero). */
+.xt-machine-card-previo {
+  align-self: center;
+  border-radius: 2px;
+  background: var(--xt-black);
+  padding: 0.125rem 0.5rem;
+  color: var(--xt-yellow);
+  font-family: var(--font-barlow-condensed), "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .xt-machine-card-name {
   display: -webkit-box;
   margin: 0;
